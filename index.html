@@ -1,0 +1,2527 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL演習ページ</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --text: #1f2328;
+    --muted: #656d76;
+    --border: #d0d7de;
+    --accent: #0969da;
+    --accent-text: #ffffff;
+    --ok-bg: #dafbe1;
+    --ok-text: #116329;
+    --ng-bg: #ffebe9;
+    --ng-text: #a40e26;
+    --note-bg: #ddf4ff;
+    --note-border: #54aeff;
+    --code-bg: #f6f8fa;
+    --null: #8c959f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --text: #e6edf3;
+      --muted: #8d96a0;
+      --border: #30363d;
+      --accent: #2f81f7;
+      --accent-text: #ffffff;
+      --ok-bg: #12261e;
+      --ok-text: #56d364;
+      --ng-bg: #2d1214;
+      --ng-text: #ff7b72;
+      --note-bg: #0c2d4a;
+      --note-border: #1f6feb;
+      --code-bg: #0d1117;
+      --null: #6e7681;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --text: #e6edf3;
+    --muted: #8d96a0;
+    --border: #30363d;
+    --accent: #2f81f7;
+    --accent-text: #ffffff;
+    --ok-bg: #12261e;
+    --ok-text: #56d364;
+    --ng-bg: #2d1214;
+    --ng-text: #ff7b72;
+    --note-bg: #0c2d4a;
+    --note-border: #1f6feb;
+    --code-bg: #0d1117;
+    --null: #6e7681;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 17px; margin: 0; }
+  #db-status { font-size: 13px; color: var(--muted); }
+  .layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 16px;
+    padding: 16px 20px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; padding: 12px 16px; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  nav h2, .tables h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); }
+  nav ul { list-style: none; margin: 0 0 16px; padding: 0; }
+  nav li button {
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  nav li button:hover { border-color: var(--border); }
+  nav li button.active { border-color: var(--accent); }
+  .badge { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .badge.solved { color: var(--ok-text); font-weight: bold; }
+  .tables details { margin-bottom: 6px; font-size: 13px; }
+  .tables summary { cursor: pointer; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .tables ul { margin: 4px 0 8px; padding-left: 18px; color: var(--muted); }
+  .tables .peek { font-size: 12px; margin: 2px 0 6px; }
+  main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .q-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .q-head h2 { margin: 0; font-size: 18px; }
+  .level { color: #bf8700; letter-spacing: 1px; }
+  .q-body { margin: 8px 0; }
+  .q-cols { font-size: 14px; color: var(--muted); }
+  .q-cols code { color: var(--text); }
+  .note {
+    background: var(--note-bg);
+    border-left: 4px solid var(--note-border);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 14px;
+    margin-top: 10px;
+  }
+  details.hint { margin-top: 10px; font-size: 14px; }
+  details.hint summary { cursor: pointer; color: var(--accent); }
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    resize: vertical;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--code-bg);
+    color: var(--text);
+    tab-size: 2;
+  }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  button.btn {
+    font: inherit;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .shortcut { font-size: 12px; color: var(--muted); }
+  #message { display: none; padding: 10px 12px; border-radius: 6px; font-size: 14px; white-space: pre-wrap; }
+  #message.ok { display: block; background: var(--ok-bg); color: var(--ok-text); }
+  #message.ng { display: block; background: var(--ng-bg); color: var(--ng-text); }
+  #message.info { display: block; background: var(--note-bg); color: var(--text); }
+  #answer { display: none; }
+  #answer pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    overflow-x: auto;
+    font-size: 14px;
+  }
+  .result-meta { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .table-wrap { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+  table.result { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+  table.result th, table.result td {
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  table.result th { background: var(--code-bg); position: sticky; top: 0; }
+  td.null { color: var(--null); font-style: italic; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button {
+    font: inherit;
+    font-size: 14px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .header-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  #knock-tools { display: none; margin-bottom: 8px; font-size: 13px; }
+  #knock-tools select {
+    font: inherit;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+  }
+  #knock-progress { margin-top: 6px; color: var(--muted); }
+  #question-list.knock { max-height: 420px; overflow-y: auto; }
+  td.num { text-align: right; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <h1>SQL 演習ページ（試作版）</h1>
+    <div class="tabs" id="tabs">
+      <button type="button" data-mode="practice">演習</button>
+      <button type="button" data-mode="knock">100本ノック</button>
+    </div>
+  </div>
+  <span id="db-status">データベースを準備しています…</span>
+</header>
+
+<div class="layout">
+  <aside class="panel">
+    <nav>
+      <h2>問題</h2>
+      <div id="knock-tools">
+        <label>レベル
+          <select id="level-filter">
+            <option value="0">すべて</option>
+            <option value="1">Lv1</option>
+            <option value="2">Lv2</option>
+            <option value="3">Lv3</option>
+            <option value="4">Lv4</option>
+          </select>
+        </label>
+        <div id="knock-progress"></div>
+      </div>
+      <ul id="question-list"></ul>
+      <button class="btn" id="clear-btn" type="button" style="margin-bottom:16px;font-size:13px;">記録をリセット</button>
+    </nav>
+    <div class="tables">
+      <h2>テーブル</h2>
+      <div id="table-list"></div>
+      <button class="btn" id="reset-btn" type="button" style="margin-top:8px;font-size:13px;">データを初期化</button>
+    </div>
+  </aside>
+
+  <main>
+    <section class="panel" id="question"></section>
+
+    <section class="panel">
+      <textarea id="editor" spellcheck="false" placeholder="ここに SQL を書きます"></textarea>
+      <div class="buttons">
+        <button class="btn primary" id="run-btn" type="button" disabled>実行</button>
+        <button class="btn" id="check-btn" type="button" disabled>答え合わせ</button>
+        <button class="btn" id="answer-btn" type="button">解答を見る</button>
+        <span class="shortcut">Ctrl + Enter（Mac は ⌘ + Enter）でも実行できます</span>
+      </div>
+    </section>
+
+    <div id="message"></div>
+
+    <section class="panel" id="answer"></section>
+
+    <section class="panel" id="result-panel" style="display:none;">
+      <div class="result-meta" id="result-meta"></div>
+      <div class="table-wrap" id="result"></div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/+esm";
+
+// ---- 演習データ（架空の通信会社。本番用データができるまでの仮データ） ----
+const SETUP_SQL = `
+DROP TABLE IF EXISTS billings;
+DROP TABLE IF EXISTS plan_history;
+DROP TABLE IF EXISTS customers;
+DROP TABLE IF EXISTS stores;
+DROP TABLE IF EXISTS plans;
+
+CREATE TABLE stores (
+  store_id   INTEGER PRIMARY KEY,
+  store_name VARCHAR,
+  area       VARCHAR
+);
+INSERT INTO stores VALUES
+  (1, '新宿店', '関東'),
+  (2, '渋谷店', '関東'),
+  (3, '梅田店', '関西'),
+  (4, '博多店', '九州');   -- 顧客が1人もいない店舗
+
+CREATE TABLE plans (
+  plan_id     INTEGER PRIMARY KEY,
+  plan_name   VARCHAR,
+  monthly_fee INTEGER
+);
+INSERT INTO plans VALUES
+  (1, 'エコノミープラン',     2200),
+  (2, 'レギュラープラン',     4400),
+  (3, 'マックスプラン',       7700),
+  (4, 'ユースプラン',         1650),
+  (5, 'マックスライトプラン', 5500);   -- 一度も変更の対象になっていないプラン
+
+CREATE TABLE customers (
+  customer_id   INTEGER PRIMARY KEY,
+  customer_name VARCHAR,   -- 未登録は NULL
+  gender        VARCHAR,
+  age           INTEGER,   -- 未登録は NULL
+  store_id      INTEGER,   -- 店舗未設定は NULL
+  status        VARCHAR    -- active / cancel
+);
+INSERT INTO customers VALUES
+  (1001, '田中太郎', '男性', 25,   1,    'active'),
+  (1002, '佐藤花子', '女性', 32,   2,    'active'),
+  (1003, '鈴木一郎', '男性', 41,   3,    'active'),
+  (1004, '高橋美咲', '女性', NULL, 1,    'active'),
+  (1005, NULL,       '女性', 29,   2,    'active'),
+  (1006, '田中太郎', '男性', 47,   NULL, 'active'),   -- 同姓同名・店舗未設定
+  (1007, '伊藤葵',   '女性', 19,   1,    'active'),
+  (1008, '渡辺翔',   '男性', 36,   NULL, 'active'),
+  (1009, '山本結衣', '女性', 23,   3,    'cancel'),
+  (1010, '中村誠',   '男性', 52,   2,    'active'),
+  (1011, '小林亮',   '男性', 28,   1,    'active'),   -- 履歴も請求もない
+  (1012, '加藤真央', '女性', 34,   3,    'active');   -- 履歴も請求もない
+
+CREATE TABLE plan_history (
+  history_id     INTEGER PRIMARY KEY,
+  customer_id    INTEGER,
+  before_plan_id INTEGER,   -- NULL は初回契約
+  after_plan_id  INTEGER,
+  apply_date     DATE,      -- 申込日
+  change_date    DATE,      -- 反映日（予約中・キャンセルは NULL）
+  reserve_flg    INTEGER,   -- 1 = 予約
+  cancel_flg     INTEGER,   -- 1 = キャンセル
+  status         VARCHAR    -- completed / reserved / canceled
+);
+INSERT INTO plan_history VALUES
+  (1,  1001, NULL, 1, DATE '2026-01-10', DATE '2026-01-10', 0, 0, 'completed'),
+  (2,  1001, 1,    2, DATE '2026-04-01', DATE '2026-04-03', 0, 0, 'completed'),
+  (3,  1002, NULL, 2, DATE '2026-01-15', DATE '2026-01-15', 0, 0, 'completed'),
+  (4,  1002, 2,    3, DATE '2026-04-02', NULL,              1, 0, 'reserved'),
+  (5,  1003, NULL, 1, DATE '2026-02-01', DATE '2026-02-01', 0, 0, 'completed'),
+  (6,  1003, 1,    3, DATE '2026-04-03', NULL,              0, 1, 'canceled'),
+  (7,  1003, 1,    3, DATE '2026-04-12', DATE '2026-04-15', 0, 0, 'completed'),   -- キャンセル後の再申込
+  (8,  1004, NULL, 4, DATE '2026-02-10', DATE '2026-02-10', 0, 0, 'completed'),
+  (9,  1004, 4,    2, DATE '2026-04-05', DATE '2026-04-05', 0, 0, 'completed'),   -- 同じ日に2回変更
+  (10, 1004, 2,    3, DATE '2026-04-05', DATE '2026-04-05', 0, 0, 'completed'),
+  (11, 1005, NULL, 1, DATE '2026-03-01', DATE '2026-03-01', 0, 0, 'completed'),
+  (12, 1005, 1,    1, DATE '2026-04-07', DATE '2026-04-08', 0, 0, 'completed'),   -- 同じプランへの変更
+  (13, 1006, NULL, 2, DATE '2026-03-05', DATE '2026-03-05', 0, 0, 'completed'),
+  (14, 1006, 2,    1, DATE '2026-04-20', NULL,              0, 0, 'completed'),   -- 矛盾：completed なのに反映日が NULL
+  (15, 1007, NULL, 4, DATE '2026-03-10', DATE '2026-03-10', 0, 0, 'completed'),
+  (16, 1007, 4,    1, DATE '2026-04-25', DATE '2026-05-01', 0, 0, 'completed'),
+  (17, 1007, 1,    2, DATE '2026-04-18', DATE '2026-04-20', 0, 0, 'completed'),   -- history_id は大きいが申込日は古い（「最新」の定義で結果が変わる）
+  (18, 1008, NULL, 3, DATE '2026-03-12', DATE '2026-03-12', 0, 0, 'completed'),
+  (19, 1008, 3,    2, DATE '2026-04-10', NULL,              0, 0, 'canceled'),    -- 矛盾：canceled なのに cancel_flg = 0
+  (20, 1009, NULL, 1, DATE '2026-01-20', DATE '2026-01-20', 0, 0, 'completed'),
+  (21, 1009, 1,    2, DATE '2026-04-14', NULL,              0, 0, 'reserved'),    -- 矛盾：reserved なのに reserve_flg = 0
+  (22, 1010, NULL, 2, DATE '2026-02-20', DATE '2026-02-20', 0, 0, 'completed'),
+  (23, 1010, 3,    1, DATE '2026-04-22', DATE '2026-04-23', 0, 0, 'completed'),   -- 前の変更後プラン(2)と変更前プラン(3)が一致しない
+  (24, 9999, NULL, 2, DATE '2026-04-15', DATE '2026-04-15', 0, 0, 'completed'),   -- customers にない顧客ID
+  (25, 1010, 1,    9, DATE '2026-05-10', NULL,              1, 0, 'reserved'),    -- plans にないプランID
+  (26, 1002, 2,    3, DATE '2026-04-28', DATE '2026-05-01', 0, 0, 'completed');   -- 予約の後に completed
+
+CREATE TABLE billings (
+  billing_id    INTEGER PRIMARY KEY,
+  customer_id   INTEGER,
+  billing_month DATE,      -- 対象月（毎月1日）
+  plan_id       INTEGER,   -- その月の1日時点で反映済みのプラン
+  amount        INTEGER,   -- 請求額
+  paid_at       DATE       -- 入金日。未入金は NULL
+);
+INSERT INTO billings VALUES
+  (1,  1001, DATE '2026-03-01', 1, 2200, DATE '2026-03-27'),
+  (2,  1001, DATE '2026-04-01', 1, 2200, DATE '2026-04-27'),
+  (3,  1001, DATE '2026-05-01', 2, 4400, DATE '2026-05-27'),
+  (4,  1002, DATE '2026-03-01', 2, 4400, DATE '2026-03-27'),
+  (5,  1002, DATE '2026-04-01', 2, 4400, DATE '2026-04-27'),
+  (6,  1002, DATE '2026-05-01', 3, 7700, NULL),
+  (7,  1003, DATE '2026-03-01', 1, 2200, DATE '2026-03-27'),
+  (8,  1003, DATE '2026-04-01', 1, 2200, DATE '2026-04-27'),
+  (9,  1003, DATE '2026-05-01', 3, 7700, DATE '2026-05-27'),
+  (10, 1004, DATE '2026-03-01', 4, 1650, DATE '2026-03-27'),
+  (11, 1004, DATE '2026-04-01', 4,  650, DATE '2026-04-27'),   -- 割引で月額と違う
+  (12, 1004, DATE '2026-05-01', 3, 7700, DATE '2026-05-27'),
+  (13, 1005, DATE '2026-03-01', 1, 2200, DATE '2026-03-27'),
+  (14, 1005, DATE '2026-04-01', 1, 2200, NULL),
+  (15, 1005, DATE '2026-05-01', 1, 2200, DATE '2026-05-27'),
+  (16, 1006, DATE '2026-03-01', 2, 4400, DATE '2026-03-27'),
+  (17, 1006, DATE '2026-04-01', 2, 4400, DATE '2026-04-27'),
+  (18, 1006, DATE '2026-05-01', 2, 4400, DATE '2026-05-27'),
+  (19, 1007, DATE '2026-04-01', 4, 1650, DATE '2026-04-27'),
+  (20, 1007, DATE '2026-05-01', 1, 2200, NULL),
+  (21, 1008, DATE '2026-04-01', 3, 7700, DATE '2026-04-27'),
+  (22, 1008, DATE '2026-05-01', 3, 7700, DATE '2026-05-27'),
+  (23, 1009, DATE '2026-03-01', 1, 2200, DATE '2026-03-27'),
+  (24, 1009, DATE '2026-04-01', 1, 2200, DATE '2026-04-27'),   -- cancel の顧客は5月から請求なし
+  (25, 1010, DATE '2026-03-01', 2, 4400, DATE '2026-03-27'),
+  (26, 1010, DATE '2026-04-01', 2, 4400, DATE '2026-04-27'),
+  (27, 1010, DATE '2026-05-01', 1, 1800, DATE '2026-05-27');   -- 日割りで月額と違う
+`;
+
+const TABLES = ["customers", "stores", "plans", "plan_history", "billings"];
+
+// ---- 問題 ----
+// type: "auto" は自動判定、"review" は講師確認（自動判定しない）
+const QUESTIONS = [
+  {
+    id: "q1",
+    title: "問題1：active の顧客を年齢順に",
+    tag: "1日目・授業中",
+    type: "auto",
+    level: 1,
+    body: "active の顧客について、customer_id、customer_name、age を年齢の若い順に取得してください。",
+    columns: ["customer_id", "customer_name", "age"],
+    ordered: true,
+    hint: "status で絞り込み、ORDER BY で並べます。年齢が NULL の顧客がどこに並ぶかも見ておきましょう。",
+    snowflake: "Snowflake でも同じ書き方で動きます。昇順のとき NULL が最後に並ぶ点も同じです。",
+    answer: `SELECT customer_id, customer_name, age
+FROM customers
+WHERE status = 'active'
+ORDER BY age ASC;`,
+    explanation: "WHERE で active に絞り、ORDER BY age ASC で若い順に並べます。age が NULL の顧客（1004）は最後に並びます。並び順のルールは DB ごとに違うことがあるので、NULL の位置が大事な場合は NULLS FIRST / NULLS LAST で明示します。",
+  },
+  {
+    id: "q2",
+    title: "問題2：年代で分類する",
+    tag: "1日目・授業中",
+    type: "auto",
+    level: 2,
+    body: "顧客ごとに、age が30未満なら '20代以下'、30以上40未満なら '30代'、40以上なら '40代以上'、age が登録されていなければ '不明' と表示してください。",
+    columns: ["customer_id", "age_group"],
+    ordered: false,
+    hint: "CASE を使います。age が NULL のとき、どの WHEN にも当てはまらないと ELSE に入ります。ELSE に何を書くと危ないでしょうか。",
+    snowflake: "Snowflake でも同じ書き方で動きます。",
+    answer: `SELECT
+  customer_id,
+  CASE
+    WHEN age IS NULL THEN '不明'
+    WHEN age < 30 THEN '20代以下'
+    WHEN age < 40 THEN '30代'
+    ELSE '40代以上'
+  END AS age_group
+FROM customers;`,
+    explanation: "WHEN age IS NULL を先に書かないと、NULL の顧客は ELSE の '40代以上' に入ってしまいます（NULL との比較は真にならないため）。ELSE は「残り全部」なので、想定外の値が混ざらないか必ず考えます。",
+  },
+  {
+    id: "q3",
+    title: "問題3：店舗ごとの顧客数",
+    tag: "2日目・授業中",
+    type: "auto",
+    level: 2,
+    body: "店舗ごとの顧客数を、店舗名付きで取得してください。顧客が0人の店舗も表示してください。",
+    columns: ["store_name", "customer_count"],
+    ordered: false,
+    hint: "顧客0人の店舗も残すには、stores を起点にして LEFT JOIN します。COUNT(*) と COUNT(列) のどちらを使うかも考えましょう。",
+    snowflake: "Snowflake でも同じ書き方で動きます。",
+    answer: `SELECT s.store_name, COUNT(c.customer_id) AS customer_count
+FROM stores AS s
+LEFT JOIN customers AS c
+  ON s.store_id = c.store_id
+GROUP BY s.store_id, s.store_name;`,
+    explanation: "stores を起点に LEFT JOIN すると、顧客のいない博多店も残ります。COUNT(*) にすると、結合相手がいない行も1件と数えて博多店が1人になってしまうので、COUNT(c.customer_id) を使います。",
+  },
+  {
+    id: "q4",
+    title: "問題4：変更前と変更後のプラン名",
+    tag: "2日目・授業中",
+    type: "auto",
+    level: 2,
+    body: "completed の変更履歴について、history_id、変更前プラン名、変更後プラン名を取得してください。初回契約（変更前プランがない履歴）も残してください。",
+    columns: ["history_id", "before_plan_name", "after_plan_name"],
+    ordered: false,
+    hint: "plans テーブルを2回結合します。それぞれに別名を付けましょう。初回契約を残すには、結合の種類に注意します。",
+    snowflake: "Snowflake でも同じ書き方で動きます。",
+    answer: `SELECT
+  ph.history_id,
+  bp.plan_name AS before_plan_name,
+  ap.plan_name AS after_plan_name
+FROM plan_history AS ph
+LEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id
+LEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id
+WHERE ph.status = 'completed';`,
+    explanation: "同じ plans を「変更前用（bp）」と「変更後用（ap）」として2回結合します。変更前プランを INNER JOIN にすると、before_plan_id が NULL の初回契約が消えます。",
+  },
+  {
+    id: "q5",
+    title: "問題5：店舗ごとの4月の売上",
+    tag: "2日目・宿題",
+    type: "auto",
+    level: 3,
+    body: "2026年4月分の請求について、店舗ごとの売上（請求額の合計）と平均請求額（小数点以下を四捨五入）を取得してください。店舗が登録されていない顧客は '未所属' としてまとめてください。",
+    columns: ["store_name", "total_amount", "avg_amount"],
+    ordered: false,
+    hint: "売上は plans の月額ではなく billings の amount から集計します。店舗名が NULL になる顧客は COALESCE でまとめましょう。",
+    snowflake: "Snowflake でも同じ書き方で動きます。",
+    answer: `SELECT
+  COALESCE(s.store_name, '未所属') AS store_name,
+  SUM(b.amount) AS total_amount,
+  ROUND(AVG(b.amount)) AS avg_amount
+FROM billings AS b
+INNER JOIN customers AS c ON b.customer_id = c.customer_id
+LEFT JOIN stores AS s ON c.store_id = s.store_id
+WHERE b.billing_month = '2026-04-01'
+GROUP BY COALESCE(s.store_name, '未所属');`,
+    explanation: "割引や日割りがあるので、売上はプランの月額ではなく請求額（amount）で集計します。店舗未設定の顧客は LEFT JOIN で店舗名が NULL になるので、COALESCE で '未所属' にしてから GROUP BY します。",
+  },
+  {
+    id: "q6",
+    title: "問題6：最新の履歴（申込日基準）",
+    tag: "3日目・授業中",
+    type: "auto",
+    level: 3,
+    body: "顧客ごとに最新の変更履歴を1件だけ取得してください。「最新」は apply_date が一番新しいもの、同じ日なら history_id が大きいものとします。",
+    columns: ["customer_id", "history_id"],
+    ordered: false,
+    hint: "ROW_NUMBER() OVER (PARTITION BY 〜 ORDER BY 〜) で顧客ごとに連番を付け、1番だけを残します。",
+    snowflake: "Snowflake では QUALIFY を使うと CTE なしで書けます（DuckDB でも動きます）。例：SELECT customer_id, history_id FROM plan_history QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) = 1",
+    answer: `WITH ranked AS (
+  SELECT
+    customer_id,
+    history_id,
+    ROW_NUMBER() OVER (
+      PARTITION BY customer_id
+      ORDER BY apply_date DESC, history_id DESC
+    ) AS rn
+  FROM plan_history
+)
+SELECT customer_id, history_id
+FROM ranked
+WHERE rn = 1;`,
+    explanation: "PARTITION BY で顧客ごとに分け、ORDER BY で新しい順に並べて連番を付けます。rn = 1 が最新です。同じ申込日の履歴がある顧客（1004）もいるので、history_id を2つ目の並び順に入れて1件に決まるようにしています。",
+  },
+  {
+    id: "q7",
+    title: "問題7：最新の履歴（history_id 基準）",
+    tag: "3日目・授業中",
+    type: "auto",
+    level: 2,
+    body: "顧客ごとに最新の変更履歴を1件だけ取得してください。今度は「最新」を history_id が一番大きいものとします。",
+    columns: ["customer_id", "history_id"],
+    ordered: false,
+    hint: "GROUP BY と MAX で書けます。",
+    snowflake: "Snowflake でも同じ書き方で動きます。",
+    answer: `SELECT customer_id, MAX(history_id) AS history_id
+FROM plan_history
+GROUP BY customer_id;`,
+    explanation: "history_id はシステムに登録された順番なので、「最後に登録された履歴」が取れます。問題6の「最後に申し込まれた履歴」とは意味が違います。次の問題で、結果の違いを確かめましょう。",
+  },
+  {
+    id: "q8",
+    title: "問題8：「最新」の違いを説明する",
+    tag: "3日目・授業中",
+    type: "review",
+    level: 3,
+    body: "問題6と問題7で結果が違う顧客を SQL で探し、なぜ違うのかを説明してください。依頼者から「最新の1件を出して」と言われたら、何を確認すべきかも考えてください。",
+    columns: [],
+    ordered: false,
+    hint: "問題6と問題7の SQL をそれぞれ CTE にして、customer_id で結合し、history_id が違う行を探します。",
+    snowflake: "Snowflake でも同じ書き方で動きます。",
+    review: [
+      "結果が違う顧客（1007）を SQL で見つけられたか",
+      "history_id は大きいのに申込日が古い履歴がある、と説明できたか",
+      "「最新」は登録順・申込日・反映日のどれを基準にするか、キャンセルや予約中を含めるかを依頼者に確認すべき、と言えたか",
+    ],
+    answer: `WITH by_apply AS (
+  SELECT customer_id, history_id
+  FROM plan_history
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY customer_id
+    ORDER BY apply_date DESC, history_id DESC
+  ) = 1
+),
+by_id AS (
+  SELECT customer_id, MAX(history_id) AS history_id
+  FROM plan_history
+  GROUP BY customer_id
+)
+SELECT
+  a.customer_id,
+  a.history_id AS latest_by_apply,
+  i.history_id AS latest_by_id
+FROM by_apply AS a
+INNER JOIN by_id AS i ON a.customer_id = i.customer_id
+WHERE a.history_id <> i.history_id;`,
+    explanation: "顧客1007は、history_id 17 のほうが新しく登録されていますが、申込日は history_id 16 のほうが新しくなっています。どちらを「最新」とするかで結果が変わるので、SQL を書く前に依頼者に基準を確認します。キャンセルや予約中の履歴を「最新」に含めるかどうかも、同じく確認が必要です。",
+  },
+];
+
+// ---- SQL100本ノック（ヒントなし） ----
+// orderKeys：並び順を判定する列の位置（0始まり）。同じ値の行どうしの順番は問わない
+const KNOCKS = [
+ {
+  "id": "k1",
+  "no": 1,
+  "title": "No.1：WHERE / ORDER BY",
+  "type": "auto",
+  "level": 1,
+  "body": "activeの顧客について、customer_id、customer_name、ageを年齢の昇順で取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "age"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   2
+  ],
+  "answer": "SELECT customer_id, customer_name, age\nFROM customers\nWHERE status = 'active'\nORDER BY age ASC;"
+ },
+ {
+  "id": "k2",
+  "no": 2,
+  "title": "No.2：WHERE / BETWEEN",
+  "type": "auto",
+  "level": 1,
+  "body": "25歳以上35歳以下の顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "age"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, customer_name, age\nFROM customers\nWHERE age BETWEEN 25 AND 35;"
+ },
+ {
+  "id": "k3",
+  "no": 3,
+  "title": "No.3：WHERE / IN",
+  "type": "auto",
+  "level": 1,
+  "body": "関東または関西の店舗を取得してください。",
+  "columns": [
+   "store_id",
+   "store_name",
+   "area"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT store_id, store_name, area\nFROM stores\nWHERE area IN ('関東', '関西');"
+ },
+ {
+  "id": "k4",
+  "no": 4,
+  "title": "No.4：WHERE / NULL",
+  "type": "auto",
+  "level": 1,
+  "body": "store_idがNULLの顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, customer_name\nFROM customers\nWHERE store_id IS NULL;"
+ },
+ {
+  "id": "k5",
+  "no": 5,
+  "title": "No.5：DISTINCT",
+  "type": "auto",
+  "level": 1,
+  "body": "customersに存在するstatusの種類を重複なしで取得してください。",
+  "columns": [
+   "status"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT DISTINCT status\nFROM customers;"
+ },
+ {
+  "id": "k6",
+  "no": 6,
+  "title": "No.6：LIKE",
+  "type": "auto",
+  "level": 1,
+  "body": "customer_nameが「田中」で始まる顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, customer_name\nFROM customers\nWHERE customer_name LIKE '田中%';"
+ },
+ {
+  "id": "k7",
+  "no": 7,
+  "title": "No.7：ORDER BY / LIMIT",
+  "type": "auto",
+  "level": 1,
+  "body": "年齢が高い顧客上位3名を取得してください。年齢が未登録の顧客は除外してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "age"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   2
+  ],
+  "answer": "SELECT customer_id, customer_name, age\nFROM customers\nWHERE age IS NOT NULL\nORDER BY age DESC\nLIMIT 3;"
+ },
+ {
+  "id": "k8",
+  "no": 8,
+  "title": "No.8：WHERE / OR",
+  "type": "auto",
+  "level": 1,
+  "body": "20代または40代の顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "age"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, customer_name, age\nFROM customers\nWHERE age BETWEEN 20 AND 29\n   OR age BETWEEN 40 AND 49;"
+ },
+ {
+  "id": "k9",
+  "no": 9,
+  "title": "No.9：CASE",
+  "type": "auto",
+  "level": 1,
+  "body": "顧客ごとに、ageが30未満なら'20代以下'、30以上40未満なら'30代'、40以上なら'40代以上'、ageが未登録なら'不明'と表示してください。",
+  "columns": [
+   "customer_id",
+   "age_group"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id,\n       CASE\n         WHEN age IS NULL THEN '不明'\n         WHEN age < 30 THEN '20代以下'\n         WHEN age < 40 THEN '30代'\n         ELSE '40代以上'\n       END AS age_group\nFROM customers;"
+ },
+ {
+  "id": "k10",
+  "no": 10,
+  "title": "No.10：CASE",
+  "type": "auto",
+  "level": 1,
+  "body": "plansについて、monthly_feeが5000未満なら'低価格'、5000以上なら'高価格'と分類してください。",
+  "columns": [
+   "plan_name",
+   "fee_group"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT plan_name,\n       CASE WHEN monthly_fee < 5000 THEN '低価格' ELSE '高価格' END AS fee_group\nFROM plans;"
+ },
+ {
+  "id": "k11",
+  "no": 11,
+  "title": "No.11：COUNT",
+  "type": "auto",
+  "level": 1,
+  "body": "customersの総件数を取得してください。",
+  "columns": [
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT COUNT(*) AS customer_count\nFROM customers;"
+ },
+ {
+  "id": "k12",
+  "no": 12,
+  "title": "No.12：COUNT / WHERE",
+  "type": "auto",
+  "level": 1,
+  "body": "activeの顧客数を取得してください。",
+  "columns": [
+   "active_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT COUNT(*) AS active_count\nFROM customers\nWHERE status = 'active';"
+ },
+ {
+  "id": "k13",
+  "no": 13,
+  "title": "No.13：AVG",
+  "type": "auto",
+  "level": 1,
+  "body": "customersの平均年齢を取得してください。",
+  "columns": [
+   "avg_age"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT AVG(age) AS avg_age\nFROM customers;"
+ },
+ {
+  "id": "k14",
+  "no": 14,
+  "title": "No.14：MAX / MIN",
+  "type": "auto",
+  "level": 1,
+  "body": "plansの最高料金と最低料金を取得してください。",
+  "columns": [
+   "max_fee",
+   "min_fee"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT MAX(monthly_fee) AS max_fee, MIN(monthly_fee) AS min_fee\nFROM plans;"
+ },
+ {
+  "id": "k15",
+  "no": 15,
+  "title": "No.15：GROUP BY",
+  "type": "auto",
+  "level": 1,
+  "body": "性別ごとの顧客数を取得してください。",
+  "columns": [
+   "gender",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT gender, COUNT(*) AS customer_count\nFROM customers\nGROUP BY gender;"
+ },
+ {
+  "id": "k16",
+  "no": 16,
+  "title": "No.16：GROUP BY",
+  "type": "auto",
+  "level": 1,
+  "body": "statusごとの顧客数を取得してください。",
+  "columns": [
+   "status",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT status, COUNT(*) AS customer_count\nFROM customers\nGROUP BY status;"
+ },
+ {
+  "id": "k17",
+  "no": 17,
+  "title": "No.17：GROUP BY / ORDER BY",
+  "type": "auto",
+  "level": 1,
+  "body": "店舗IDごとの顧客数を集計し、顧客数の多い順に並べてください。NULLも1グループとして扱ってください。",
+  "columns": [
+   "store_id",
+   "customer_count"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   1
+  ],
+  "answer": "SELECT store_id, COUNT(*) AS customer_count\nFROM customers\nGROUP BY store_id\nORDER BY customer_count DESC;"
+ },
+ {
+  "id": "k18",
+  "no": 18,
+  "title": "No.18：GROUP BY / HAVING",
+  "type": "auto",
+  "level": 1,
+  "body": "顧客が2人以上いるstore_idだけ取得してください。NULLも1グループとして扱ってください。",
+  "columns": [
+   "store_id",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT store_id, COUNT(*) AS customer_count\nFROM customers\nGROUP BY store_id\nHAVING COUNT(*) >= 2;"
+ },
+ {
+  "id": "k19",
+  "no": 19,
+  "title": "No.19：DATE",
+  "type": "auto",
+  "level": 1,
+  "body": "apply_dateが2026-04-10以降の履歴を取得してください。",
+  "columns": [
+   "history_id",
+   "customer_id",
+   "apply_date"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id, apply_date\nFROM plan_history\nWHERE apply_date >= '2026-04-10';"
+ },
+ {
+  "id": "k20",
+  "no": 20,
+  "title": "No.20：NULL / WHERE",
+  "type": "auto",
+  "level": 1,
+  "body": "change_dateが未設定の履歴を取得してください。",
+  "columns": [
+   "history_id",
+   "customer_id",
+   "status"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id, status\nFROM plan_history\nWHERE change_date IS NULL;"
+ },
+ {
+  "id": "k21",
+  "no": 21,
+  "title": "No.21：INNER JOIN",
+  "type": "auto",
+  "level": 2,
+  "body": "顧客名と所属店舗名を取得してください。店舗未所属の顧客は除外してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "store_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name, s.store_name\nFROM customers AS c\nINNER JOIN stores AS s ON c.store_id = s.store_id;"
+ },
+ {
+  "id": "k22",
+  "no": 22,
+  "title": "No.22：LEFT JOIN",
+  "type": "auto",
+  "level": 2,
+  "body": "全顧客について、顧客名と所属店舗名を取得してください。店舗未所属の顧客も残してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "store_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name, s.store_name\nFROM customers AS c\nLEFT JOIN stores AS s ON c.store_id = s.store_id;"
+ },
+ {
+  "id": "k23",
+  "no": 23,
+  "title": "No.23：JOIN / WHERE",
+  "type": "auto",
+  "level": 2,
+  "body": "関東の店舗に所属する顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name\nFROM customers AS c\nINNER JOIN stores AS s ON c.store_id = s.store_id\nWHERE s.area = '関東';"
+ },
+ {
+  "id": "k24",
+  "no": 24,
+  "title": "No.24：JOIN / ORDER BY",
+  "type": "auto",
+  "level": 2,
+  "body": "全顧客について、顧客名、店舗名、エリアを取得し、エリア→顧客名の順で並べてください。",
+  "columns": [
+   "customer_name",
+   "store_name",
+   "area"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   2,
+   0
+  ],
+  "answer": "SELECT c.customer_name, s.store_name, s.area\nFROM customers AS c\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nORDER BY s.area, c.customer_name;"
+ },
+ {
+  "id": "k25",
+  "no": 25,
+  "title": "No.25：JOIN / GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "店舗ごとの顧客数を店舗名付きで取得してください。顧客0人の店舗も表示してください。",
+  "columns": [
+   "store_name",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT s.store_name, COUNT(c.customer_id) AS customer_count\nFROM stores AS s\nLEFT JOIN customers AS c ON s.store_id = c.store_id\nGROUP BY s.store_id, s.store_name;"
+ },
+ {
+  "id": "k26",
+  "no": 26,
+  "title": "No.26：JOIN / HAVING",
+  "type": "auto",
+  "level": 2,
+  "body": "顧客が2人以上いる店舗名と顧客数を取得してください。",
+  "columns": [
+   "store_name",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT s.store_name, COUNT(c.customer_id) AS customer_count\nFROM stores AS s\nLEFT JOIN customers AS c ON s.store_id = c.store_id\nGROUP BY s.store_id, s.store_name\nHAVING COUNT(c.customer_id) >= 2;"
+ },
+ {
+  "id": "k27",
+  "no": 27,
+  "title": "No.27：JOIN",
+  "type": "auto",
+  "level": 2,
+  "body": "plan_historyにcustomersを結合し、history_id、customer_name、apply_date、statusを取得してください。顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "history_id",
+   "customer_name",
+   "apply_date",
+   "status"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id, c.customer_name, ph.apply_date, ph.status\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id;"
+ },
+ {
+  "id": "k28",
+  "no": 28,
+  "title": "No.28：複数JOIN",
+  "type": "auto",
+  "level": 2,
+  "body": "全履歴について、変更後プラン名を含めて取得してください。プランマスタにないプランの履歴も残してください。",
+  "columns": [
+   "history_id",
+   "after_plan_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id, p.plan_name AS after_plan_name\nFROM plan_history AS ph\nLEFT JOIN plans AS p ON ph.after_plan_id = p.plan_id;"
+ },
+ {
+  "id": "k29",
+  "no": 29,
+  "title": "No.29：複数JOIN",
+  "type": "auto",
+  "level": 2,
+  "body": "全履歴について、変更前プラン名と変更後プラン名を同時に表示してください。",
+  "columns": [
+   "history_id",
+   "before_plan_name",
+   "after_plan_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id,\n       bp.plan_name AS before_plan_name,\n       ap.plan_name AS after_plan_name\nFROM plan_history AS ph\nLEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nLEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id;"
+ },
+ {
+  "id": "k30",
+  "no": 30,
+  "title": "No.30：複数JOIN / NULL",
+  "type": "auto",
+  "level": 2,
+  "body": "顧客名も付けて、変更前プラン名と変更後プラン名を表示してください。初回契約（変更前プランがNULL）の履歴も残し、顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "history_id",
+   "customer_name",
+   "before_plan_name",
+   "after_plan_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id, c.customer_name,\n       bp.plan_name AS before_plan_name,\n       ap.plan_name AS after_plan_name\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nLEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id;"
+ },
+ {
+  "id": "k31",
+  "no": 31,
+  "title": "No.31：JOIN / CASE",
+  "type": "auto",
+  "level": 2,
+  "body": "各履歴について、変更後料金が変更前料金より高ければ'値上げ'、低ければ'値下げ'、同額なら'同額'、変更前がNULLなら'初回契約'と表示してください。",
+  "columns": [
+   "history_id",
+   "change_type"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id,\n       CASE\n         WHEN ph.before_plan_id IS NULL THEN '初回契約'\n         WHEN ap.monthly_fee > bp.monthly_fee THEN '値上げ'\n         WHEN ap.monthly_fee < bp.monthly_fee THEN '値下げ'\n         ELSE '同額'\n       END AS change_type\nFROM plan_history AS ph\nLEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nLEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id;"
+ },
+ {
+  "id": "k32",
+  "no": 32,
+  "title": "No.32：JOIN / 計算",
+  "type": "auto",
+  "level": 2,
+  "body": "各履歴の変更前料金、変更後料金、料金差額（変更後 − 変更前）を取得してください。",
+  "columns": [
+   "history_id",
+   "before_fee",
+   "after_fee",
+   "fee_diff"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id,\n       bp.monthly_fee AS before_fee,\n       ap.monthly_fee AS after_fee,\n       ap.monthly_fee - bp.monthly_fee AS fee_diff\nFROM plan_history AS ph\nLEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nLEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id;"
+ },
+ {
+  "id": "k33",
+  "no": 33,
+  "title": "No.33：GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "plan_historyのstatusごとの件数を取得してください。",
+  "columns": [
+   "status",
+   "history_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT status, COUNT(*) AS history_count\nFROM plan_history\nGROUP BY status;"
+ },
+ {
+  "id": "k34",
+  "no": 34,
+  "title": "No.34：GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "reserve_flgごとの件数を取得してください。",
+  "columns": [
+   "reserve_flg",
+   "history_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT reserve_flg, COUNT(*) AS history_count\nFROM plan_history\nGROUP BY reserve_flg;"
+ },
+ {
+  "id": "k35",
+  "no": 35,
+  "title": "No.35：GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "cancel_flgごとの件数を取得してください。",
+  "columns": [
+   "cancel_flg",
+   "history_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT cancel_flg, COUNT(*) AS history_count\nFROM plan_history\nGROUP BY cancel_flg;"
+ },
+ {
+  "id": "k36",
+  "no": 36,
+  "title": "No.36：WHERE",
+  "type": "auto",
+  "level": 2,
+  "body": "completedの履歴だけ取得してください。",
+  "columns": [
+   "history_id",
+   "customer_id",
+   "after_plan_id",
+   "change_date"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id, after_plan_id, change_date\nFROM plan_history\nWHERE status = 'completed';"
+ },
+ {
+  "id": "k37",
+  "no": 37,
+  "title": "No.37：WHERE",
+  "type": "auto",
+  "level": 2,
+  "body": "予約中の履歴を取得してください。reserve_flgとstatusの両方を条件にしてください。",
+  "columns": [
+   "history_id",
+   "customer_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id\nFROM plan_history\nWHERE reserve_flg = 1\n  AND status = 'reserved';"
+ },
+ {
+  "id": "k38",
+  "no": 38,
+  "title": "No.38：WHERE",
+  "type": "auto",
+  "level": 2,
+  "body": "キャンセルされた履歴をcancel_flgを使って取得してください。",
+  "columns": [
+   "history_id",
+   "customer_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id\nFROM plan_history\nWHERE cancel_flg = 1;"
+ },
+ {
+  "id": "k39",
+  "no": 39,
+  "title": "No.39：WHERE",
+  "type": "auto",
+  "level": 2,
+  "body": "同一プランへの変更履歴を取得してください。",
+  "columns": [
+   "history_id",
+   "customer_id",
+   "before_plan_id",
+   "after_plan_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id, before_plan_id, after_plan_id\nFROM plan_history\nWHERE before_plan_id = after_plan_id;"
+ },
+ {
+  "id": "k40",
+  "no": 40,
+  "title": "No.40：WHERE / NULL",
+  "type": "auto",
+  "level": 2,
+  "body": "初回契約の履歴をbefore_plan_idを使って取得してください。",
+  "columns": [
+   "history_id",
+   "customer_id",
+   "after_plan_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id, after_plan_id\nFROM plan_history\nWHERE before_plan_id IS NULL;"
+ },
+ {
+  "id": "k41",
+  "no": 41,
+  "title": "No.41：GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "顧客ごとの変更履歴件数を取得してください。",
+  "columns": [
+   "customer_id",
+   "history_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, COUNT(*) AS history_count\nFROM plan_history\nGROUP BY customer_id;"
+ },
+ {
+  "id": "k42",
+  "no": 42,
+  "title": "No.42：GROUP BY / HAVING",
+  "type": "auto",
+  "level": 2,
+  "body": "変更履歴が2件以上ある顧客IDを取得してください。",
+  "columns": [
+   "customer_id",
+   "history_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, COUNT(*) AS history_count\nFROM plan_history\nGROUP BY customer_id\nHAVING COUNT(*) >= 2;"
+ },
+ {
+  "id": "k43",
+  "no": 43,
+  "title": "No.43：JOIN / GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "変更履歴が2件以上ある顧客の名前と件数を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "history_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name, COUNT(*) AS history_count\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nGROUP BY c.customer_id, c.customer_name\nHAVING COUNT(*) >= 2;"
+ },
+ {
+  "id": "k44",
+  "no": 44,
+  "title": "No.44：GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "apply_dateごとの変更件数を取得してください。",
+  "columns": [
+   "apply_date",
+   "change_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT apply_date, COUNT(*) AS change_count\nFROM plan_history\nGROUP BY apply_date;"
+ },
+ {
+  "id": "k45",
+  "no": 45,
+  "title": "No.45：HAVING",
+  "type": "auto",
+  "level": 2,
+  "body": "同じapply_dateに2件以上の履歴がある日を取得してください。",
+  "columns": [
+   "apply_date",
+   "change_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT apply_date, COUNT(*) AS change_count\nFROM plan_history\nGROUP BY apply_date\nHAVING COUNT(*) >= 2;"
+ },
+ {
+  "id": "k46",
+  "no": 46,
+  "title": "No.46：JOIN / WHERE",
+  "type": "auto",
+  "level": 2,
+  "body": "completedの履歴について、顧客名と変更後プラン名を取得してください。顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "customer_name",
+   "after_plan_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_name, p.plan_name AS after_plan_name\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN plans AS p ON ph.after_plan_id = p.plan_id\nWHERE ph.status = 'completed';"
+ },
+ {
+  "id": "k47",
+  "no": 47,
+  "title": "No.47：JOIN / GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "変更後プランごとの履歴件数をプラン名付きで取得してください。履歴のないプランも0件で表示してください。",
+  "columns": [
+   "plan_name",
+   "change_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT p.plan_name, COUNT(ph.history_id) AS change_count\nFROM plans AS p\nLEFT JOIN plan_history AS ph ON p.plan_id = ph.after_plan_id\nGROUP BY p.plan_id, p.plan_name;"
+ },
+ {
+  "id": "k48",
+  "no": 48,
+  "title": "No.48：JOIN / GROUP BY",
+  "type": "auto",
+  "level": 2,
+  "body": "completedの履歴だけを対象に、変更後プランごとの件数を取得してください。0件のプランも表示してください。",
+  "columns": [
+   "plan_name",
+   "completed_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT p.plan_name, COUNT(ph.history_id) AS completed_count\nFROM plans AS p\nLEFT JOIN plan_history AS ph\n  ON p.plan_id = ph.after_plan_id\n AND ph.status = 'completed'\nGROUP BY p.plan_id, p.plan_name;"
+ },
+ {
+  "id": "k49",
+  "no": 49,
+  "title": "No.49：JOIN / 集計",
+  "type": "auto",
+  "level": 2,
+  "body": "completedの履歴について、変更後料金の平均を取得してください。",
+  "columns": [
+   "avg_after_fee"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT AVG(p.monthly_fee) AS avg_after_fee\nFROM plan_history AS ph\nINNER JOIN plans AS p ON ph.after_plan_id = p.plan_id\nWHERE ph.status = 'completed';"
+ },
+ {
+  "id": "k50",
+  "no": 50,
+  "title": "No.50：JOIN / 集計",
+  "type": "auto",
+  "level": 2,
+  "body": "completedの履歴について、変更前後の料金差額の平均を取得してください。初回契約は除外してください。",
+  "columns": [
+   "avg_fee_diff"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT AVG(ap.monthly_fee - bp.monthly_fee) AS avg_fee_diff\nFROM plan_history AS ph\nINNER JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nINNER JOIN plans AS ap ON ph.after_plan_id = ap.plan_id\nWHERE ph.status = 'completed';"
+ },
+ {
+  "id": "k51",
+  "no": 51,
+  "title": "No.51：サブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "平均年齢より年齢が高い顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "age"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, customer_name, age\nFROM customers\nWHERE age > (SELECT AVG(age) FROM customers);"
+ },
+ {
+  "id": "k52",
+  "no": 52,
+  "title": "No.52：サブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "平均料金より高いプランを取得してください。",
+  "columns": [
+   "plan_id",
+   "plan_name",
+   "monthly_fee"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT plan_id, plan_name, monthly_fee\nFROM plans\nWHERE monthly_fee > (SELECT AVG(monthly_fee) FROM plans);"
+ },
+ {
+  "id": "k53",
+  "no": 53,
+  "title": "No.53：INサブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "変更履歴が存在する顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, customer_name\nFROM customers\nWHERE customer_id IN (SELECT customer_id FROM plan_history);"
+ },
+ {
+  "id": "k54",
+  "no": 54,
+  "title": "No.54：NOT EXISTS",
+  "type": "auto",
+  "level": 3,
+  "body": "変更履歴が1件もない顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name\nFROM customers AS c\nWHERE NOT EXISTS (\n  SELECT 1 FROM plan_history AS ph WHERE ph.customer_id = c.customer_id\n);"
+ },
+ {
+  "id": "k55",
+  "no": 55,
+  "title": "No.55：EXISTS",
+  "type": "auto",
+  "level": 3,
+  "body": "completedの履歴を持つ顧客を重複なしで取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name\nFROM customers AS c\nWHERE EXISTS (\n  SELECT 1 FROM plan_history AS ph\n  WHERE ph.customer_id = c.customer_id\n    AND ph.status = 'completed'\n);"
+ },
+ {
+  "id": "k56",
+  "no": 56,
+  "title": "No.56：相関サブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "各顧客について、その顧客の履歴件数を列として表示してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "history_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name,\n       (SELECT COUNT(*) FROM plan_history AS ph WHERE ph.customer_id = c.customer_id) AS history_count\nFROM customers AS c;"
+ },
+ {
+  "id": "k57",
+  "no": 57,
+  "title": "No.57：MAX / サブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "最も料金が高いプランを取得してください。",
+  "columns": [
+   "plan_id",
+   "plan_name",
+   "monthly_fee"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT plan_id, plan_name, monthly_fee\nFROM plans\nWHERE monthly_fee = (SELECT MAX(monthly_fee) FROM plans);"
+ },
+ {
+  "id": "k58",
+  "no": 58,
+  "title": "No.58：MIN / サブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "最も若い顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "age"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, customer_name, age\nFROM customers\nWHERE age = (SELECT MIN(age) FROM customers);"
+ },
+ {
+  "id": "k59",
+  "no": 59,
+  "title": "No.59：GROUP BY / サブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "顧客数が最も多いstore_idを取得してください。NULLは除外してください。",
+  "columns": [
+   "store_id",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT store_id, COUNT(*) AS customer_count\nFROM customers\nWHERE store_id IS NOT NULL\nGROUP BY store_id\nHAVING COUNT(*) = (\n  SELECT MAX(cnt) FROM (\n    SELECT COUNT(*) AS cnt FROM customers WHERE store_id IS NOT NULL GROUP BY store_id\n  ) AS t\n);"
+ },
+ {
+  "id": "k60",
+  "no": 60,
+  "title": "No.60：JOIN / サブクエリ",
+  "type": "auto",
+  "level": 3,
+  "body": "顧客数が最も多い店舗名と顧客数を取得してください。",
+  "columns": [
+   "store_name",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT s.store_name, COUNT(c.customer_id) AS customer_count\nFROM stores AS s\nLEFT JOIN customers AS c ON s.store_id = c.store_id\nGROUP BY s.store_id, s.store_name\nHAVING COUNT(c.customer_id) = (\n  SELECT MAX(cnt) FROM (\n    SELECT COUNT(*) AS cnt FROM customers WHERE store_id IS NOT NULL GROUP BY store_id\n  ) AS t\n);"
+ },
+ {
+  "id": "k61",
+  "no": 61,
+  "title": "No.61：日付差",
+  "type": "auto",
+  "level": 3,
+  "body": "completedの履歴について、apply_dateからchange_dateまでの日数を取得してください。",
+  "columns": [
+   "history_id",
+   "apply_date",
+   "change_date",
+   "days_to_complete"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, apply_date, change_date,\n       DATEDIFF('day', apply_date, change_date) AS days_to_complete\nFROM plan_history\nWHERE status = 'completed';"
+ },
+ {
+  "id": "k62",
+  "no": 62,
+  "title": "No.62：日付差 / ORDER BY",
+  "type": "auto",
+  "level": 3,
+  "body": "completedの履歴のうち、完了までの日数が長い順に並べてください。日数が計算できない履歴は除外してください。",
+  "columns": [
+   "history_id",
+   "customer_id",
+   "days_to_complete"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   2
+  ],
+  "answer": "SELECT history_id, customer_id,\n       DATEDIFF('day', apply_date, change_date) AS days_to_complete\nFROM plan_history\nWHERE status = 'completed'\n  AND change_date IS NOT NULL\nORDER BY days_to_complete DESC;"
+ },
+ {
+  "id": "k63",
+  "no": 63,
+  "title": "No.63：日付差 / 集計",
+  "type": "auto",
+  "level": 3,
+  "body": "completedの履歴について、完了までの平均日数を取得してください。",
+  "columns": [
+   "avg_days_to_complete"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT AVG(DATEDIFF('day', apply_date, change_date)) AS avg_days_to_complete\nFROM plan_history\nWHERE status = 'completed';"
+ },
+ {
+  "id": "k64",
+  "no": 64,
+  "title": "No.64：CASE / 日付",
+  "type": "auto",
+  "level": 3,
+  "body": "各履歴を、change_dateがNULLなら'未完了'、それ以外なら'完了日あり'と分類してください。",
+  "columns": [
+   "history_id",
+   "completion_flag"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id,\n       CASE WHEN change_date IS NULL THEN '未完了' ELSE '完了日あり' END AS completion_flag\nFROM plan_history;"
+ },
+ {
+  "id": "k65",
+  "no": 65,
+  "title": "No.65：データ品質",
+  "type": "auto",
+  "level": 3,
+  "body": "status='completed'なのにchange_dateがNULLの履歴を抽出してください。",
+  "columns": [
+   "history_id",
+   "customer_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id\nFROM plan_history\nWHERE status = 'completed'\n  AND change_date IS NULL;"
+ },
+ {
+  "id": "k66",
+  "no": 66,
+  "title": "No.66：データ品質",
+  "type": "auto",
+  "level": 3,
+  "body": "status='canceled'なのにcancel_flg=0の履歴を抽出してください。",
+  "columns": [
+   "history_id",
+   "customer_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id\nFROM plan_history\nWHERE status = 'canceled'\n  AND cancel_flg = 0;"
+ },
+ {
+  "id": "k67",
+  "no": 67,
+  "title": "No.67：データ品質",
+  "type": "auto",
+  "level": 3,
+  "body": "status='reserved'なのにreserve_flg=0の履歴を抽出してください。",
+  "columns": [
+   "history_id",
+   "customer_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id\nFROM plan_history\nWHERE status = 'reserved'\n  AND reserve_flg = 0;"
+ },
+ {
+  "id": "k68",
+  "no": 68,
+  "title": "No.68：データ品質",
+  "type": "auto",
+  "level": 3,
+  "body": "before_plan_idとafter_plan_idが同じcompleted履歴を抽出してください。",
+  "columns": [
+   "history_id",
+   "customer_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT history_id, customer_id\nFROM plan_history\nWHERE status = 'completed'\n  AND before_plan_id = after_plan_id;"
+ },
+ {
+  "id": "k69",
+  "no": 69,
+  "title": "No.69：自己結合",
+  "type": "auto",
+  "level": 3,
+  "body": "同一顧客に複数履歴がある組み合わせを自己結合で取得してください。同じ組み合わせの逆順は除外してください。",
+  "columns": [
+   "customer_id",
+   "history_id_1",
+   "history_id_2"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT a.customer_id, a.history_id AS history_id_1, b.history_id AS history_id_2\nFROM plan_history AS a\nINNER JOIN plan_history AS b\n  ON a.customer_id = b.customer_id\n AND a.history_id < b.history_id;"
+ },
+ {
+  "id": "k70",
+  "no": 70,
+  "title": "No.70：自己結合 / 日付",
+  "type": "auto",
+  "level": 3,
+  "body": "同一顧客で、後のapply_dateを持つ履歴ペアを取得してください。",
+  "columns": [
+   "customer_id",
+   "old_history_id",
+   "new_history_id",
+   "old_apply_date",
+   "new_apply_date"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT a.customer_id,\n       a.history_id AS old_history_id,\n       b.history_id AS new_history_id,\n       a.apply_date AS old_apply_date,\n       b.apply_date AS new_apply_date\nFROM plan_history AS a\nINNER JOIN plan_history AS b\n  ON a.customer_id = b.customer_id\n AND a.apply_date < b.apply_date;"
+ },
+ {
+  "id": "k71",
+  "no": 71,
+  "title": "No.71：ウィンドウ関数",
+  "type": "auto",
+  "level": 3,
+  "body": "顧客ごとにapply_date順の連番を付けてください。同日の場合はhistory_id順としてください。",
+  "columns": [
+   "customer_id",
+   "history_id",
+   "rn"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, history_id,\n       ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date, history_id) AS rn\nFROM plan_history;"
+ },
+ {
+  "id": "k72",
+  "no": 72,
+  "title": "No.72：ウィンドウ関数",
+  "type": "auto",
+  "level": 3,
+  "body": "顧客ごとに最新履歴へrn=1を付ける形で、apply_date降順・history_id降順の連番を付けてください。",
+  "columns": [
+   "customer_id",
+   "history_id",
+   "rn"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, history_id,\n       ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\nFROM plan_history;"
+ },
+ {
+  "id": "k73",
+  "no": 73,
+  "title": "No.73：CTE / ROW_NUMBER",
+  "type": "auto",
+  "level": 3,
+  "body": "顧客ごとの最新履歴だけを取得してください。同じapply_dateならhistory_idが大きいものを最新としてください。",
+  "columns": [
+   "customer_id",
+   "history_id",
+   "status"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH ranked AS (\n  SELECT ph.*,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\n  FROM plan_history AS ph\n)\nSELECT customer_id, history_id, status\nFROM ranked\nWHERE rn = 1;"
+ },
+ {
+  "id": "k74",
+  "no": 74,
+  "title": "No.74：CTE / JOIN",
+  "type": "auto",
+  "level": 3,
+  "body": "顧客ごとの最新履歴（No.73と同じ定義）について、顧客名と変更後プラン名、apply_date、statusを取得してください。顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "customer_name",
+   "after_plan_name",
+   "apply_date",
+   "status"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH ranked AS (\n  SELECT ph.*,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\n  FROM plan_history AS ph\n)\nSELECT c.customer_name, p.plan_name AS after_plan_name, r.apply_date, r.status\nFROM ranked AS r\nINNER JOIN customers AS c ON r.customer_id = c.customer_id\nLEFT JOIN plans AS p ON r.after_plan_id = p.plan_id\nWHERE r.rn = 1;"
+ },
+ {
+  "id": "k75",
+  "no": 75,
+  "title": "No.75：LAG",
+  "type": "auto",
+  "level": 3,
+  "body": "顧客ごとに、1つ前の履歴（apply_date順、同日はhistory_id順）のafter_plan_idを表示してください。",
+  "columns": [
+   "customer_id",
+   "history_id",
+   "after_plan_id",
+   "prev_after_plan_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, history_id, after_plan_id,\n       LAG(after_plan_id) OVER (PARTITION BY customer_id ORDER BY apply_date, history_id) AS prev_after_plan_id\nFROM plan_history;"
+ },
+ {
+  "id": "k76",
+  "no": 76,
+  "title": "No.76：実務抽出",
+  "type": "auto",
+  "level": 4,
+  "body": "completedの変更履歴について、history_id、顧客名、店舗名、変更前プラン名、変更後プラン名、apply_date、change_dateを1つの結果にまとめてください。顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "history_id",
+   "customer_name",
+   "store_name",
+   "before_plan_name",
+   "after_plan_name",
+   "apply_date",
+   "change_date"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id, c.customer_name, s.store_name,\n       bp.plan_name AS before_plan_name,\n       ap.plan_name AS after_plan_name,\n       ph.apply_date, ph.change_date\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nLEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nLEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id\nWHERE ph.status = 'completed';"
+ },
+ {
+  "id": "k77",
+  "no": 77,
+  "title": "No.77：実務抽出 / 計算",
+  "type": "auto",
+  "level": 4,
+  "body": "completedの変更履歴について、顧客名、変更前料金、変更後料金、料金差額を取得し、料金差額の大きい順に並べてください。初回契約と顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "customer_name",
+   "before_fee",
+   "after_fee",
+   "fee_diff"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   3
+  ],
+  "answer": "SELECT c.customer_name,\n       bp.monthly_fee AS before_fee,\n       ap.monthly_fee AS after_fee,\n       ap.monthly_fee - bp.monthly_fee AS fee_diff\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nINNER JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nINNER JOIN plans AS ap ON ph.after_plan_id = ap.plan_id\nWHERE ph.status = 'completed'\nORDER BY fee_diff DESC;"
+ },
+ {
+  "id": "k78",
+  "no": 78,
+  "title": "No.78：実務抽出 / CASE",
+  "type": "auto",
+  "level": 4,
+  "body": "completedの履歴について、料金差額が正なら'アップセル'、負なら'ダウンセル'、0なら'変更なし'、初回契約なら'新規'と分類してください。顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "history_id",
+   "customer_name",
+   "change_category"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id, c.customer_name,\n       CASE\n         WHEN ph.before_plan_id IS NULL THEN '新規'\n         WHEN ap.monthly_fee > bp.monthly_fee THEN 'アップセル'\n         WHEN ap.monthly_fee < bp.monthly_fee THEN 'ダウンセル'\n         ELSE '変更なし'\n       END AS change_category\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nLEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id\nWHERE ph.status = 'completed';"
+ },
+ {
+  "id": "k79",
+  "no": 79,
+  "title": "No.79：実務集計",
+  "type": "auto",
+  "level": 4,
+  "body": "completedの全履歴について、アップセル・ダウンセル・変更なし・新規の件数を分類ごとに集計してください（分類はNo.78と同じ）。",
+  "columns": [
+   "change_category",
+   "cnt"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT change_category, COUNT(*) AS cnt\nFROM (\n  SELECT CASE\n           WHEN ph.before_plan_id IS NULL THEN '新規'\n           WHEN ap.monthly_fee > bp.monthly_fee THEN 'アップセル'\n           WHEN ap.monthly_fee < bp.monthly_fee THEN 'ダウンセル'\n           ELSE '変更なし'\n         END AS change_category\n  FROM plan_history AS ph\n  LEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\n  LEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id\n  WHERE ph.status = 'completed'\n) AS x\nGROUP BY change_category;"
+ },
+ {
+  "id": "k80",
+  "no": 80,
+  "title": "No.80：実務集計 / 店舗",
+  "type": "auto",
+  "level": 4,
+  "body": "completedの履歴件数を店舗別に集計してください。店舗未所属顧客は'未所属'と表示し、顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "store_name",
+   "completed_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT COALESCE(s.store_name, '未所属') AS store_name, COUNT(*) AS completed_count\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nWHERE ph.status = 'completed'\nGROUP BY COALESCE(s.store_name, '未所属');"
+ },
+ {
+  "id": "k81",
+  "no": 81,
+  "title": "No.81：実務集計 / エリア",
+  "type": "auto",
+  "level": 4,
+  "body": "completedの履歴件数をエリア別に集計してください。店舗未所属顧客は'未所属'とし、顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "area",
+   "completed_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT COALESCE(s.area, '未所属') AS area, COUNT(*) AS completed_count\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nWHERE ph.status = 'completed'\nGROUP BY COALESCE(s.area, '未所属');"
+ },
+ {
+  "id": "k82",
+  "no": 82,
+  "title": "No.82：実務集計 / プラン",
+  "type": "auto",
+  "level": 4,
+  "body": "completedの履歴について、変更後プラン別の件数と変更後料金合計を取得してください。",
+  "columns": [
+   "plan_name",
+   "completed_count",
+   "total_after_fee"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT p.plan_name, COUNT(*) AS completed_count, SUM(p.monthly_fee) AS total_after_fee\nFROM plan_history AS ph\nINNER JOIN plans AS p ON ph.after_plan_id = p.plan_id\nWHERE ph.status = 'completed'\nGROUP BY p.plan_id, p.plan_name;"
+ },
+ {
+  "id": "k83",
+  "no": 83,
+  "title": "No.83：実務集計 / 顧客",
+  "type": "auto",
+  "level": 4,
+  "body": "completed履歴が2件以上ある顧客を、顧客名と件数付きで取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "completed_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name, COUNT(*) AS completed_count\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nWHERE ph.status = 'completed'\nGROUP BY c.customer_id, c.customer_name\nHAVING COUNT(*) >= 2;"
+ },
+ {
+  "id": "k84",
+  "no": 84,
+  "title": "No.84：最新レコード",
+  "type": "auto",
+  "level": 4,
+  "body": "各顧客の最新履歴（No.73と同じ定義）だけを対象に、status別の顧客数を集計してください。",
+  "columns": [
+   "status",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH ranked AS (\n  SELECT ph.*,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\n  FROM plan_history AS ph\n)\nSELECT status, COUNT(*) AS customer_count\nFROM ranked\nWHERE rn = 1\nGROUP BY status;"
+ },
+ {
+  "id": "k85",
+  "no": 85,
+  "title": "No.85：最新レコード / JOIN",
+  "type": "auto",
+  "level": 4,
+  "body": "各顧客の最新履歴（No.73と同じ定義）について、顧客名・店舗名・変更後プラン名・statusを取得してください。顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "customer_name",
+   "store_name",
+   "after_plan_name",
+   "status"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH ranked AS (\n  SELECT ph.*,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\n  FROM plan_history AS ph\n)\nSELECT c.customer_name, s.store_name, p.plan_name AS after_plan_name, r.status\nFROM ranked AS r\nINNER JOIN customers AS c ON r.customer_id = c.customer_id\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nLEFT JOIN plans AS p ON r.after_plan_id = p.plan_id\nWHERE r.rn = 1;"
+ },
+ {
+  "id": "k86",
+  "no": 86,
+  "title": "No.86：最新レコード / 条件",
+  "type": "auto",
+  "level": 4,
+  "body": "各顧客の最新履歴（No.73と同じ定義）がcompletedである顧客だけ取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH ranked AS (\n  SELECT ph.*,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\n  FROM plan_history AS ph\n)\nSELECT c.customer_id, c.customer_name\nFROM ranked AS r\nINNER JOIN customers AS c ON r.customer_id = c.customer_id\nWHERE r.rn = 1\n  AND r.status = 'completed';"
+ },
+ {
+  "id": "k87",
+  "no": 87,
+  "title": "No.87：履歴整合性",
+  "type": "auto",
+  "level": 4,
+  "body": "同一顧客について、前の履歴（apply_date順、同日はhistory_id順）のafter_plan_idと次の履歴のbefore_plan_idが一致しているか確認できるよう、両方の値を表示してください。",
+  "columns": [
+   "customer_id",
+   "history_id",
+   "prev_after_plan_id",
+   "before_plan_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH x AS (\n  SELECT ph.*,\n         LAG(after_plan_id) OVER (PARTITION BY customer_id ORDER BY apply_date, history_id) AS prev_after_plan_id\n  FROM plan_history AS ph\n)\nSELECT customer_id, history_id, prev_after_plan_id, before_plan_id\nFROM x;"
+ },
+ {
+  "id": "k88",
+  "no": 88,
+  "title": "No.88：履歴整合性",
+  "type": "auto",
+  "level": 4,
+  "body": "同一顧客について、前の履歴のafter_plan_idと今回のbefore_plan_idが不一致の履歴を抽出してください。前履歴がない行は除外してください。",
+  "columns": [
+   "customer_id",
+   "history_id",
+   "prev_after_plan_id",
+   "before_plan_id"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH x AS (\n  SELECT ph.*,\n         LAG(after_plan_id) OVER (PARTITION BY customer_id ORDER BY apply_date, history_id) AS prev_after_plan_id\n  FROM plan_history AS ph\n)\nSELECT customer_id, history_id, prev_after_plan_id, before_plan_id\nFROM x\nWHERE prev_after_plan_id IS NOT NULL\n  AND prev_after_plan_id IS DISTINCT FROM before_plan_id;"
+ },
+ {
+  "id": "k89",
+  "no": 89,
+  "title": "No.89：重複検知",
+  "type": "auto",
+  "level": 4,
+  "body": "同一顧客・同一apply_dateに複数履歴があるケースを顧客ID、apply_date、件数で取得してください。",
+  "columns": [
+   "customer_id",
+   "apply_date",
+   "cnt"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT customer_id, apply_date, COUNT(*) AS cnt\nFROM plan_history\nGROUP BY customer_id, apply_date\nHAVING COUNT(*) >= 2;"
+ },
+ {
+  "id": "k90",
+  "no": 90,
+  "title": "No.90：重複検知 / 詳細",
+  "type": "auto",
+  "level": 4,
+  "body": "同一顧客・同一apply_dateに複数履歴がある履歴の明細をすべて取得してください。",
+  "columns": [
+   "history_id",
+   "customer_id",
+   "apply_date"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ph.history_id, ph.customer_id, ph.apply_date\nFROM plan_history AS ph\nINNER JOIN (\n  SELECT customer_id, apply_date\n  FROM plan_history\n  GROUP BY customer_id, apply_date\n  HAVING COUNT(*) >= 2\n) AS d\n  ON ph.customer_id = d.customer_id\n AND ph.apply_date = d.apply_date;"
+ },
+ {
+  "id": "k91",
+  "no": 91,
+  "title": "No.91：キャンセル後再申込",
+  "type": "auto",
+  "level": 4,
+  "body": "同一顧客で、canceledの履歴より後（apply_dateが後、同日ならhistory_idが大きい）に別の履歴が存在する顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name\nFROM customers AS c\nWHERE EXISTS (\n  SELECT 1 FROM plan_history AS x\n  WHERE x.customer_id = c.customer_id\n    AND x.status = 'canceled'\n    AND EXISTS (\n      SELECT 1 FROM plan_history AS y\n      WHERE y.customer_id = x.customer_id\n        AND (y.apply_date > x.apply_date\n             OR (y.apply_date = x.apply_date AND y.history_id > x.history_id))\n    )\n);"
+ },
+ {
+  "id": "k92",
+  "no": 92,
+  "title": "No.92：予約→完了",
+  "type": "auto",
+  "level": 4,
+  "body": "同一顧客で、reservedの履歴より後（apply_dateが後、同日ならhistory_idが大きい）にcompletedの履歴が存在する顧客を取得してください。",
+  "columns": [
+   "customer_id",
+   "customer_name"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT c.customer_id, c.customer_name\nFROM customers AS c\nWHERE EXISTS (\n  SELECT 1 FROM plan_history AS r\n  WHERE r.customer_id = c.customer_id\n    AND r.status = 'reserved'\n    AND EXISTS (\n      SELECT 1 FROM plan_history AS p\n      WHERE p.customer_id = r.customer_id\n        AND p.status = 'completed'\n        AND (p.apply_date > r.apply_date\n             OR (p.apply_date = r.apply_date AND p.history_id > r.history_id))\n    )\n);"
+ },
+ {
+  "id": "k93",
+  "no": 93,
+  "title": "No.93：KPI",
+  "type": "auto",
+  "level": 4,
+  "body": "全履歴に対するcompleted履歴の割合を百分率（小数第1位まで）で取得してください。",
+  "columns": [
+   "completed_rate_pct"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ROUND(100.0 * SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) / COUNT(*), 1) AS completed_rate_pct\nFROM plan_history;"
+ },
+ {
+  "id": "k94",
+  "no": 94,
+  "title": "No.94：KPI",
+  "type": "auto",
+  "level": 4,
+  "body": "全履歴に対するcanceled履歴の割合を百分率（小数第1位まで）で取得してください。",
+  "columns": [
+   "canceled_rate_pct"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT ROUND(100.0 * SUM(CASE WHEN status = 'canceled' THEN 1 ELSE 0 END) / COUNT(*), 1) AS canceled_rate_pct\nFROM plan_history;"
+ },
+ {
+  "id": "k95",
+  "no": 95,
+  "title": "No.95：KPI / 店舗",
+  "type": "auto",
+  "level": 4,
+  "body": "店舗別にactive顧客数を集計し、active顧客数の多い順に並べてください。顧客0人の店舗も表示してください。",
+  "columns": [
+   "store_name",
+   "active_customer_count"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   1
+  ],
+  "answer": "SELECT s.store_name,\n       COUNT(CASE WHEN c.status = 'active' THEN 1 END) AS active_customer_count\nFROM stores AS s\nLEFT JOIN customers AS c ON s.store_id = c.store_id\nGROUP BY s.store_id, s.store_name\nORDER BY active_customer_count DESC;"
+ },
+ {
+  "id": "k96",
+  "no": 96,
+  "title": "No.96：KPI / エリア",
+  "type": "auto",
+  "level": 4,
+  "body": "店舗のエリア別に、顧客数と平均年齢を取得してください。顧客0人のエリアも表示してください（店舗未所属の顧客は対象外）。",
+  "columns": [
+   "area",
+   "customer_count",
+   "avg_age"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT s.area, COUNT(c.customer_id) AS customer_count, AVG(c.age) AS avg_age\nFROM stores AS s\nLEFT JOIN customers AS c ON s.store_id = c.store_id\nGROUP BY s.area;"
+ },
+ {
+  "id": "k97",
+  "no": 97,
+  "title": "No.97：KPI / 料金差",
+  "type": "auto",
+  "level": 4,
+  "body": "completed履歴について、店舗別の平均料金差額を取得してください。初回契約と顧客マスタにない履歴は除外し、店舗未所属顧客は'未所属'としてください。",
+  "columns": [
+   "store_name",
+   "avg_fee_diff"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "SELECT COALESCE(s.store_name, '未所属') AS store_name,\n       AVG(ap.monthly_fee - bp.monthly_fee) AS avg_fee_diff\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nINNER JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nINNER JOIN plans AS ap ON ph.after_plan_id = ap.plan_id\nWHERE ph.status = 'completed'\nGROUP BY COALESCE(s.store_name, '未所属');"
+ },
+ {
+  "id": "k98",
+  "no": 98,
+  "title": "No.98：KPI / 最新状態",
+  "type": "auto",
+  "level": 4,
+  "body": "最新履歴（No.73と同じ定義）がcompletedの顧客について、変更後プラン別の顧客数を集計してください。",
+  "columns": [
+   "plan_name",
+   "customer_count"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH ranked AS (\n  SELECT ph.*,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\n  FROM plan_history AS ph\n)\nSELECT p.plan_name, COUNT(*) AS customer_count\nFROM ranked AS r\nINNER JOIN plans AS p ON r.after_plan_id = p.plan_id\nWHERE r.rn = 1\n  AND r.status = 'completed'\nGROUP BY p.plan_id, p.plan_name;"
+ },
+ {
+  "id": "k99",
+  "no": 99,
+  "title": "No.99：総合問題",
+  "type": "auto",
+  "level": 4,
+  "body": "completed履歴について、顧客名・年齢・店舗名・エリア・変更前プラン・変更後プラン・料金差額・完了日数を取得し、料金差額の大きい順に並べてください。顧客マスタにない履歴は除外してください。",
+  "columns": [
+   "customer_name",
+   "age",
+   "store_name",
+   "area",
+   "before_plan_name",
+   "after_plan_name",
+   "fee_diff",
+   "days_to_complete"
+  ],
+  "ordered": true,
+  "orderKeys": [
+   6
+  ],
+  "answer": "SELECT c.customer_name, c.age, s.store_name, s.area,\n       bp.plan_name AS before_plan_name,\n       ap.plan_name AS after_plan_name,\n       ap.monthly_fee - bp.monthly_fee AS fee_diff,\n       DATEDIFF('day', ph.apply_date, ph.change_date) AS days_to_complete\nFROM plan_history AS ph\nINNER JOIN customers AS c ON ph.customer_id = c.customer_id\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nLEFT JOIN plans AS bp ON ph.before_plan_id = bp.plan_id\nLEFT JOIN plans AS ap ON ph.after_plan_id = ap.plan_id\nWHERE ph.status = 'completed'\nORDER BY fee_diff DESC;"
+ },
+ {
+  "id": "k100",
+  "no": 100,
+  "title": "No.100：総合問題 / 最新状態",
+  "type": "auto",
+  "level": 4,
+  "body": "顧客ごとの最新履歴（No.73と同じ定義）を1件に絞り、顧客ID・顧客名・店舗名・最新status・変更後プラン名・変更後料金を取得してください。履歴が存在しない顧客も残してください。",
+  "columns": [
+   "customer_id",
+   "customer_name",
+   "store_name",
+   "latest_status",
+   "latest_after_plan",
+   "latest_after_fee"
+  ],
+  "ordered": false,
+  "orderKeys": null,
+  "answer": "WITH ranked AS (\n  SELECT ph.*,\n         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY apply_date DESC, history_id DESC) AS rn\n  FROM plan_history AS ph\n)\nSELECT c.customer_id, c.customer_name, s.store_name,\n       r.status AS latest_status,\n       p.plan_name AS latest_after_plan,\n       p.monthly_fee AS latest_after_fee\nFROM customers AS c\nLEFT JOIN ranked AS r ON c.customer_id = r.customer_id AND r.rn = 1\nLEFT JOIN stores AS s ON c.store_id = s.store_id\nLEFT JOIN plans AS p ON r.after_plan_id = p.plan_id;"
+ }
+];
+
+// ---- 保存（使えない環境でも動くように try/catch で囲む） ----
+const STORE_KEY = "sql-practice-prototype-v2";
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { sql: {}, solved: {} }; }
+  catch { return { sql: {}, solved: {} }; }
+}
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* 保存できなくても続行 */ }
+}
+const state = loadState();
+
+// ---- 画面の部品 ----
+const $ = (id) => document.getElementById(id);
+const editor = $("editor");
+const ALL_QUESTIONS = [...QUESTIONS, ...KNOCKS];
+let mode = state.mode === "knock" ? "knock" : "practice";
+let current = ALL_QUESTIONS.find((q) => q.id === state.last?.[mode]) || (mode === "knock" ? KNOCKS[0] : QUESTIONS[0]);
+let conn = null;
+
+function visibleQuestions() {
+  if (mode === "practice") return QUESTIONS;
+  const lv = Number($("level-filter").value);
+  return lv ? KNOCKS.filter((q) => q.level === lv) : KNOCKS;
+}
+
+function levelLabel(q) {
+  return q.id.startsWith("k") ? `Lv${q.level}` : "★".repeat(q.level);
+}
+
+function renderTabs() {
+  $("tabs").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+  $("knock-tools").style.display = mode === "knock" ? "block" : "none";
+  $("question-list").classList.toggle("knock", mode === "knock");
+  const solved = KNOCKS.filter((q) => state.solved[q.id]).length;
+  $("knock-progress").textContent = `正解 ${solved} / ${KNOCKS.length} 問`;
+}
+
+function switchMode(next) {
+  if (next === mode) return;
+  state.sql[current.id] = editor.value;
+  state.last = { ...state.last, [mode]: current.id };
+  mode = next;
+  state.mode = mode;
+  saveState();
+  const list = visibleQuestions();
+  selectQuestion((list.find((q) => q.id === state.last?.[mode]) || list[0]).id);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function renderQuestionList() {
+  renderTabs();
+  $("question-list").innerHTML = visibleQuestions().map((q) => `
+    <li><button type="button" data-id="${q.id}" class="${q.id === current.id ? "active" : ""}">
+      <span>${escapeHtml(q.title.split("：")[0])}</span>
+      <span class="badge ${state.solved[q.id] ? "solved" : ""}">${state.solved[q.id] ? "正解" : levelLabel(q)}</span>
+    </button></li>`).join("");
+  $("question-list").querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", () => selectQuestion(b.dataset.id));
+  });
+  $("question-list").querySelector("button.active")?.scrollIntoView({ block: "nearest" });
+}
+
+function renderQuestion() {
+  const q = current;
+  $("question").innerHTML = `
+    <div class="q-head">
+      <h2>${escapeHtml(q.title)}</h2>
+      <span class="level">${q.id.startsWith("k") ? `Lv${q.level}` : "★".repeat(q.level) + "☆".repeat(3 - q.level)}</span>
+    </div>
+    <p class="q-body">${escapeHtml(q.body)}</p>
+    ${q.type === "review"
+      ? `<div class="q-cols">この問題は自動判定しません。SQL を実行して結果を確かめ、講師に説明してください。</div>`
+      : `<div class="q-cols">出力する列（この順番で）：${q.columns.map((c) => `<code>${escapeHtml(c)}</code>`).join("、")}
+      ${q.ordered ? "／並び順も判定します" : "／並び順は判定しません"}</div>`}
+    ${q.hint ? `<details class="hint"><summary>ヒントを見る</summary><p>${escapeHtml(q.hint)}</p></details>` : ""}
+    ${q.snowflake ? `<div class="note"><strong>Snowflake では：</strong>${escapeHtml(q.snowflake)}</div>` : ""}`;
+  $("answer").style.display = "none";
+  $("answer").innerHTML = `
+    <h3 style="margin-top:0;font-size:15px;">解答例</h3>
+    <pre>${escapeHtml(q.answer)}</pre>
+    ${q.explanation ? `<p style="margin-bottom:0;">${escapeHtml(q.explanation)}</p>` : ""}
+    ${q.review ? `<h3 style="font-size:15px;">講師が確認する観点</h3><ul style="margin-bottom:0;">${q.review.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}`;
+  $("answer-btn").textContent = "解答を見る";
+}
+
+function selectQuestion(id) {
+  state.sql[current.id] = editor.value;
+  current = ALL_QUESTIONS.find((q) => q.id === id);
+  state.last = { ...state.last, [mode]: id };
+  saveState();
+  editor.value = state.sql[id] || "";
+  hideMessage();
+  $("result-panel").style.display = "none";
+  renderQuestionList();
+  renderQuestion();
+}
+
+function showMessage(type, text) {
+  const m = $("message");
+  m.className = type;
+  m.textContent = text;
+}
+function hideMessage() { $("message").className = ""; }
+
+// ---- 値の整形（表示と答え合わせの両方で使う） ----
+function pad(n) { return String(n).padStart(2, "0"); }
+function formatDate(v, withTime) {
+  const d = v instanceof Date ? v : new Date(Number(v));
+  const s = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  return withTime ? `${s} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}` : s;
+}
+function decimalToString(words, scale) {
+  // Arrow の Decimal（128bit・リトルエンディアン）を文字列にする
+  let big = 0n;
+  for (let i = words.length - 1; i >= 0; i--) big = (big << 32n) + BigInt(words[i] >>> 0);
+  const bits = BigInt(words.length * 32);
+  if (big >> (bits - 1n)) big -= 1n << bits;
+  const neg = big < 0n;
+  let s = (neg ? -big : big).toString().padStart(scale + 1, "0");
+  if (scale > 0) s = s.slice(0, -scale) + "." + s.slice(-scale);
+  return (neg ? "-" : "") + s;
+}
+function formatValue(v, type) {
+  if (v === null || v === undefined) return null;
+  const t = String(type);
+  if (/^Date/.test(t)) return formatDate(v, false);
+  if (/^Timestamp/.test(t)) return formatDate(v, true);
+  if (/^Decimal/.test(t) && typeof v === "object") return decimalToString(v, type.scale);
+  if (typeof v === "bigint") return v.toString();
+  if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(Math.round(v * 1e6) / 1e6);
+  if (v instanceof Date) return formatDate(v, false);
+  return String(v);
+}
+function isNumericType(type) { return /^(Int|Uint|Float|Decimal)/.test(String(type)); }
+
+async function runQuery(sql) {
+  const table = await conn.query(sql.trim().replace(/;\s*$/, ""));
+  const fields = table.schema.fields;
+  const columns = fields.map((f) => f.name);
+  const rows = [];
+  for (let r = 0; r < table.numRows; r++) {
+    rows.push(fields.map((f, i) => formatValue(table.getChildAt(i).get(r), f.type)));
+  }
+  return { columns, rows, numeric: fields.map((f) => isNumericType(f.type)) };
+}
+
+function renderResult(res) {
+  $("result-panel").style.display = "block";
+  $("result-meta").textContent = `${res.rows.length} 行`;
+  const head = res.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("");
+  const body = res.rows.map((row) => `<tr>${row.map((v, i) =>
+    v === null ? `<td class="null">NULL</td>` : `<td class="${res.numeric[i] ? "num" : ""}">${escapeHtml(v)}</td>`).join("")}</tr>`).join("");
+  $("result").innerHTML = `<table class="result"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+// ---- 実行と答え合わせ ----
+async function onRun() {
+  const sql = editor.value;
+  if (!sql.trim()) { showMessage("info", "SQL を入力してください。"); return; }
+  state.sql[current.id] = sql;
+  saveState();
+  try {
+    const res = await runQuery(sql);
+    renderResult(res);
+    hideMessage();
+    return res;
+  } catch (e) {
+    $("result-panel").style.display = "none";
+    showMessage("ng", `エラーが出ました。メッセージを読んで、どこが原因か考えてみましょう。\n\n${e.message}`);
+    return null;
+  } finally {
+    // テーブルの作成・削除があればテーブル一覧を更新する
+    if (/\b(CREATE|DROP|ALTER)\b/i.test(sql)) await renderTableList();
+  }
+}
+
+const rowKey = (row) => JSON.stringify(row);
+
+async function onCheck() {
+  if (current.type === "review") {
+    showMessage("info", "この問題は講師確認です。SQL の結果と、なぜそうなるのかを講師に説明してください。\n（「解答を見る」で講師が確認する観点も見られます）");
+    return;
+  }
+  const mine = await onRun();
+  if (!mine) return;
+  const expected = await runQuery(current.answer);
+
+  if (mine.columns.length !== expected.columns.length) {
+    showMessage("ng", `不正解です。列の数が違います（あなたの結果：${mine.columns.length} 列／正解：${expected.columns.length} 列）。\n問題文の「出力する列」を確認しましょう。`);
+    return;
+  }
+  if (mine.rows.length !== expected.rows.length) {
+    showMessage("ng", `不正解です。行の数が違います（あなたの結果：${mine.rows.length} 行／正解：${expected.rows.length} 行）。\n条件の書き方や、結合で行が増えたり消えたりしていないか確認しましょう。`);
+    return;
+  }
+
+  // 並び順を無視して、重複も含めて同じ行の集まりかを比べる
+  const count = new Map();
+  for (const row of expected.rows) count.set(rowKey(row), (count.get(rowKey(row)) || 0) + 1);
+  let ok = mine.rows.every((row) => {
+    const k = rowKey(row);
+    const n = count.get(k) || 0;
+    if (n === 0) return false;
+    count.set(k, n - 1);
+    return true;
+  });
+  if (ok && current.ordered) {
+    if (current.orderKeys) {
+      // 並び順の列だけを比べる（同じ値の行どうしの順番は問わない）
+      const keyOf = (row) => JSON.stringify(current.orderKeys.map((i) => row[i]));
+      ok = mine.rows.every((row, i) => keyOf(row) === keyOf(expected.rows[i]));
+    } else {
+      ok = mine.rows.every((row, i) => rowKey(row) === rowKey(expected.rows[i]));
+    }
+  }
+
+  if (ok) {
+    state.solved[current.id] = true;
+    saveState();
+    renderQuestionList();
+    showMessage("ok", "正解です！ 解答例と解説も確認しておきましょう。");
+  } else {
+    showMessage("ng", current.ordered
+      ? "不正解です。行の数は合っていますが、中身か並び順が違います。"
+      : "不正解です。行の数は合っていますが、中身が違います。");
+  }
+}
+
+function onToggleAnswer() {
+  const a = $("answer");
+  const show = a.style.display === "none";
+  a.style.display = show ? "block" : "none";
+  $("answer-btn").textContent = show ? "解答を隠す" : "解答を見る";
+}
+
+// ---- テーブル一覧 ----
+// 演習データの5テーブルに加え、受講者が CREATE したテーブル・ビューも表示する
+async function renderTableList() {
+  const opened = new Set([...$("table-list").querySelectorAll("details[open]")].map((d) => d.dataset.table));
+  const list = await runQuery(`SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = 'main'`);
+  const tables = list.rows
+    .map(([name, type]) => ({ name, isView: type === "VIEW", isBase: TABLES.includes(name) }))
+    .sort((a, b) => (a.isBase === b.isBase
+      ? (a.isBase ? TABLES.indexOf(a.name) - TABLES.indexOf(b.name) : a.name.localeCompare(b.name))
+      : (a.isBase ? -1 : 1)));
+  const parts = [];
+  for (const t of tables) {
+    const cols = await runQuery(`SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'main' AND table_name = '${t.name.replace(/'/g, "''")}' ORDER BY ordinal_position`);
+    const label = t.isBase ? "" : `<span class="badge">（${t.isView ? "自分で作成したビュー" : "自分で作成"}）</span>`;
+    parts.push(`<details data-table="${escapeHtml(t.name)}" ${opened.has(t.name) ? "open" : ""}><summary>${escapeHtml(t.name)} ${label}</summary>
+      <ul>${cols.rows.map(([c, ty]) => `<li>${escapeHtml(c)} <span>(${escapeHtml(ty)})</span></li>`).join("")}</ul>
+      <button class="btn peek" type="button" data-table="${escapeHtml(t.name)}">中身を見る</button></details>`);
+  }
+  $("table-list").innerHTML = parts.join("");
+  $("table-list").querySelectorAll(".peek").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const res = await runQuery(`SELECT * FROM "${b.dataset.table.replace(/"/g, '""')}" LIMIT 100`);
+      renderResult(res);
+      hideMessage();
+    });
+  });
+}
+
+async function setupData() {
+  await conn.query(SETUP_SQL);
+}
+
+// ---- 起動 ----
+async function init() {
+  const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+  const workerUrl = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }));
+  const worker = new Worker(workerUrl);
+  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
+  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  URL.revokeObjectURL(workerUrl);
+  conn = await db.connect();
+  await setupData();
+  await renderTableList();
+  $("db-status").textContent = "準備ができました";
+  $("run-btn").disabled = false;
+  $("check-btn").disabled = false;
+}
+
+editor.value = state.sql[current.id] || "";
+renderQuestionList();
+renderQuestion();
+
+$("tabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => switchMode(b.dataset.mode)));
+$("clear-btn").addEventListener("click", () => {
+  const targets = mode === "knock" ? KNOCKS : QUESTIONS;
+  const name = mode === "knock" ? "100本ノック" : "演習";
+  for (const q of targets) {
+    delete state.sql[q.id];
+    delete state.solved[q.id];
+  }
+  saveState();
+  editor.value = "";
+  $("result-panel").style.display = "none";
+  renderQuestionList();
+  showMessage("info", `「${name}」タブの記録をリセットしました。`);
+});
+$("level-filter").addEventListener("change", () => {
+  const list = visibleQuestions();
+  if (list.some((q) => q.id === current.id)) renderQuestionList();
+  else selectQuestion(list[0].id);
+});
+
+$("run-btn").addEventListener("click", onRun);
+$("check-btn").addEventListener("click", onCheck);
+$("answer-btn").addEventListener("click", onToggleAnswer);
+$("reset-btn").addEventListener("click", async () => {
+  if (!conn) return;
+  // 自分で作成したビュー・テーブルを消してから、演習データを作り直す（ビューが先）
+  const objs = await runQuery(`SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_type = 'VIEW' DESC`);
+  for (const [name, type] of objs.rows) {
+    if (TABLES.includes(name)) continue;
+    await conn.query(`DROP ${type === "VIEW" ? "VIEW" : "TABLE"} IF EXISTS "${name.replace(/"/g, '""')}"`);
+  }
+  await setupData();
+  await renderTableList();
+  showMessage("info", "演習データを最初の状態に戻し、自分で作成したテーブル・ビューを削除しました。");
+});
+editor.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    if (conn) onRun();
+  } else if (e.key === "Tab") {
+    e.preventDefault();
+    const { selectionStart: s, selectionEnd: en } = editor;
+    editor.setRangeText("  ", s, en, "end");
+  }
+});
+
+init().catch((e) => {
+  $("db-status").textContent = "準備に失敗しました";
+  showMessage("ng", `データベースを読み込めませんでした。インターネットに接続されているか確認して、ページを再読み込みしてください。\n\n${e.message}`);
+});
+</script>
+</body>
+</html>
