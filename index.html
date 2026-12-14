@@ -206,6 +206,14 @@
   }
   .tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .header-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .header-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  #code-btn { font-size: 13px; padding: 4px 10px; white-space: nowrap; }
+  #code-panel { display: none; max-width: 1280px; margin: 16px auto 0; padding: 0 20px; }
+  #code-panel .panel { font-size: 14px; }
+  #code-panel p { margin: 0 0 8px; }
+  #code-panel .code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #code-panel input { width: 8em; text-transform: uppercase; padding: 6px 8px; font-size: 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+  #code-error { color: var(--ng-text); margin-top: 8px; }
   #knock-tools { display: none; margin-bottom: 8px; font-size: 13px; }
   #knock-tools label { display: flex; align-items: center; gap: 6px; }
   #filter-label { flex: none; white-space: nowrap; }
@@ -312,8 +320,25 @@
       <button type="button" data-mode="er">テーブルの関係</button>
     </div>
   </div>
-  <span id="db-status">データベースを準備しています…</span>
+  <div class="header-right">
+    <button class="btn" id="code-btn" type="button"></button>
+    <span id="db-status">データベースを準備しています…</span>
+  </div>
 </header>
+
+<div id="code-panel">
+  <div class="panel">
+    <p><strong>受講者コード</strong>　講師から伝えられたコードを、2回入力してください。</p>
+    <div class="code-row">
+      <label>コード <input id="code-1" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <label>もう一度 <input id="code-2" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <button class="btn primary" id="code-save" type="button">登録する</button>
+      <button class="btn" id="code-clear" type="button">コードを消す</button>
+      <button class="btn" id="code-close" type="button">閉じる</button>
+    </div>
+    <div id="code-error"></div>
+  </div>
+</div>
 
 <div class="layout">
   <aside class="panel">
@@ -5029,6 +5054,8 @@ const HARD_KNOCKS = [
 ];
 
 // ---- 保存（使えない環境でも動くように try/catch で囲む） ----
+// 受講者コードの形はここでは確かめない（公開ページから形が分からないようにするため）。半角の英数字かどうかだけを見る
+const CODE_RE = /^[A-Z0-9]{1,20}$/;
 const STORE_KEY = "sql-practice-prototype-v2";
 function loadState() {
   let s = null;
@@ -5038,6 +5065,7 @@ function loadState() {
   s = obj(s);
   for (const k of ["sql", "solved", "star", "last"]) s[k] = obj(s[k]);
   for (const k of Object.keys(s.sql)) if (typeof s.sql[k] !== "string") delete s.sql[k];
+  if (!CODE_RE.test(s.code)) delete s.code;
   if (s.notebook) {
     s.notebook = Array.isArray(s.notebook.cells)
       ? { cells: s.notebook.cells.filter((c) => c && typeof c === "object").map((c) => ({ note: String(c.note ?? ""), sql: String(c.sql ?? "") })) }
@@ -5670,8 +5698,47 @@ function renderResult(res) {
   $("result").innerHTML = resultTableHtml(res);
 }
 
+// ---- 学習の記録（受講者コードを登録した人だけ、講師のシートに送る） ----
+// 送り先は「コードを確かめて1行足す」だけの受け口。読み出しはできない
+const LOG_URL = "https://script.google.com/macros/s/AKfycbxcLqnr4btjOMyKNWJ0AXxK975i7fKiPf1Y-5iio5LUky54Xzkpe57Wz1s1oy--kMEpNA/exec";
+const noOf = (q) => KNOCK_SETS[setNameOf(q)].indexOf(q) + 1;
+
+function sendLog(action, result, sql, error = "") {
+  if (!state.code || mode === "free") return;
+  const body = JSON.stringify({
+    code: state.code, mode: setNameOf(current), no: String(noOf(current)),
+    action, result, error: String(error).slice(0, 300), sql: sql.slice(0, 5000),
+  });
+  // 送れなくても演習は止めない（返事は読まない）
+  try {
+    fetch(LOG_URL, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
+  } catch { /* 送れない環境でも続行 */ }
+}
+
+function renderCode() {
+  $("code-btn").textContent = state.code ? `受講者コード ${state.code}` : "受講者コードを登録";
+  $("code-clear").style.display = state.code ? "" : "none";
+}
+function openCodePanel(show, focus = true) {
+  $("code-panel").style.display = show ? "block" : "none";
+  $("code-1").value = $("code-2").value = "";
+  $("code-error").textContent = "";
+  if (show && focus) $("code-1").focus();
+}
+function onCodeSave() {
+  const a = $("code-1").value.trim().toUpperCase(), b = $("code-2").value.trim().toUpperCase();
+  if (!CODE_RE.test(a)) { $("code-error").textContent = "コードは半角の英数字で入力してください。"; return; }
+  if (a !== b) { $("code-error").textContent = "2つのコードが違います。もう一度入力してください。"; return; }
+  state.code = a;
+  saveState();
+  renderCode();
+  openCodePanel(false);
+}
+
 // ---- 実行と答え合わせ ----
-async function onRun() {
+// action：「実行」ボタンなら "run"、答え合わせの中から呼ぶときは "check"（記録は答え合わせ側で送る）
+async function onRun(action) {
+  const byCheck = action === "check";
   const sql = editor.value;
   if (!sql.trim()) { showMessage("info", "SQL を入力してください。"); return; }
   state.sql[editKey()] = sql;
@@ -5680,10 +5747,12 @@ async function onRun() {
     const res = await runQuery(sql);
     renderResult(res);
     hideMessage();
+    if (!byCheck) sendLog("run", "ok", sql);
     return res;
   } catch (e) {
     $("result-panel").style.display = "none";
     showMessage("ng", `エラーが出ました。メッセージを読んで、どこが原因か考えてみましょう。\n\n${e.message}`);
+    sendLog(byCheck ? "check" : "run", "error", sql, e.message);
     return null;
   } finally {
     // テーブルの作成・削除があればテーブル一覧を更新する
@@ -5698,8 +5767,9 @@ async function onCheck() {
     showMessage("info", "この問題は講師確認です。SQL の結果と、なぜそうなるのかを講師に説明してください。\n（「解答を見る」で講師が確認する観点も見られます）");
     return;
   }
-  const mine = await onRun();
+  const mine = await onRun("check");
   if (!mine) return;
+  const sql = editor.value;
   // checkSql があれば、表を作らない SQL で答え合わせする（解答例の CREATE TABLE で受講者の表を上書きしないため）
   let expected;
   try {
@@ -5711,10 +5781,12 @@ async function onCheck() {
 
   if (mine.columns.length !== expected.columns.length) {
     showMessage("ng", `不正解です。列の数が違います（あなたの結果：${mine.columns.length} 列／正解：${expected.columns.length} 列）。\n問題文の「出力する列」を確認しましょう。`);
+    sendLog("check", "wrong", sql);
     return;
   }
   if (mine.rows.length !== expected.rows.length) {
     showMessage("ng", `不正解です。行の数が違います（あなたの結果：${mine.rows.length} 行／正解：${expected.rows.length} 行）。\n条件の書き方や、結合で行が増えたり消えたりしていないか確認しましょう。`);
+    sendLog("check", "wrong", sql);
     return;
   }
 
@@ -5738,6 +5810,7 @@ async function onCheck() {
     }
   }
 
+  sendLog("check", ok ? "correct" : "wrong", sql);
   if (ok) {
     state.solved[current.id] = true;
     saveState();
@@ -5857,7 +5930,22 @@ $("level-filter").addEventListener("change", () => {
   else selectQuestion(list[0].id);
 });
 
-$("run-btn").addEventListener("click", onRun);
+$("run-btn").addEventListener("click", () => onRun());
+$("code-btn").addEventListener("click", () => openCodePanel($("code-panel").style.display !== "block"));
+$("code-save").addEventListener("click", onCodeSave);
+$("code-close").addEventListener("click", () => openCodePanel(false));
+$("code-clear").addEventListener("click", () => {
+  delete state.code;
+  saveState();
+  renderCode();
+  openCodePanel(false);
+});
+for (const id of ["code-1", "code-2"]) {
+  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") onCodeSave(); });
+}
+renderCode();
+// まだコードがない人には、最初に登録の欄を見せる
+if (!state.code) openCodePanel(true, false);
 $("check-btn").addEventListener("click", onCheck);
 $("answer-btn").addEventListener("click", onToggleAnswer);
 $("reset-btn").addEventListener("click", async () => {
