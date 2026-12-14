@@ -299,6 +299,22 @@
   table.er-keys tr.dim { display: none; }
   table.er-keys tr.warn td { background: var(--ng-bg); }
   .er-sql { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; white-space: pre; overflow-x: auto; margin: 6px 0 0; }
+  #ref-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .layout.with-ref { grid-template-columns: 240px minmax(0, 1fr) minmax(380px, 560px); max-width: 1840px; }
+  #ref-panel { align-self: start; position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .ref-head { display: flex; align-items: center; gap: 8px; }
+  .ref-head h2 { font-size: 15px; margin: 0; white-space: nowrap; }
+  .ref-head select { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-size: 14px; }
+  #ref-body { margin: 0; overflow: auto; font-size: 12.5px; line-height: 1.5; }
+  /* 画面がせまいときは、早見を問題の下に回す */
+  @media (max-width: 1100px) {
+    .layout.with-ref { grid-template-columns: 240px minmax(0, 1fr); }
+    #ref-panel { grid-column: 2; position: static; max-height: none; }
+  }
+  @media (max-width: 800px) {
+    .layout.with-ref { grid-template-columns: 1fr; }
+    #ref-panel { grid-column: 1; }
+  }
   /* スマホ：タブは折り返し、入力欄は16px以上にする（iPhone はこれより小さいとタップ時に拡大する） */
   @media (max-width: 600px) {
     header { flex-wrap: wrap; padding: 10px 16px; }
@@ -319,6 +335,7 @@
       <button type="button" data-mode="free">自由に書く</button>
       <button type="button" data-mode="er">テーブルの関係</button>
     </div>
+    <button class="btn" id="ref-btn" type="button" aria-pressed="false" title="問題の右側に、単元ごとの書き方を出す・隠す">構文の早見</button>
   </div>
   <div class="header-right">
     <button class="btn" id="code-btn" type="button"></button>
@@ -384,6 +401,15 @@
       <div class="table-wrap" id="result"></div>
     </section>
   </main>
+
+  <aside class="panel" id="ref-panel" style="display:none;">
+    <div class="ref-head">
+      <h2>構文の早見</h2>
+      <select id="ref-unit" aria-label="単元"></select>
+      <button class="btn" id="ref-close" type="button" style="font-size:13px;padding:4px 10px;">閉じる</button>
+    </div>
+    <div class="er-sql" id="ref-body"></div>
+  </aside>
 </div>
 
 <script type="module">
@@ -5097,6 +5123,310 @@ const UNIT_NAMES = {
   "08": "ウィンドウ関数と「最新」の決め方", "09": "SQL を書く前に考えること",
   "10": "STEP ごとに作り、件数を確かめる", };
 const byUnit = (m) => m === "practice" || m === "hard";
+
+// ---- 構文の早見（単元ごとに、スライドに載せた SQL を1枚にまとめる。どの SQL もそのまま実行できる） ----
+const REF = {
+  "02": `-- SELECT：必要な列だけを書く　WHERE：条件で行を絞る
+SELECT customer_id, customer_name, age
+FROM customers
+WHERE status = 'active'      -- 文字は ' ' で囲む
+  AND age >= 20              -- 比べる記号：=  <>  >=  <
+  AND age < 30;
+
+-- AND は OR より先に処理される。OR を先にしたいときは ( ) で囲む
+SELECT customer_id, customer_name, age
+FROM customers
+WHERE (store_id = 1
+    OR store_id = 2)
+  AND age >= 20;
+
+-- IN：いくつかの値のどれかに当てはまる
+SELECT customer_id, customer_name, store_id
+FROM customers
+WHERE store_id IN (1, 3);
+
+-- BETWEEN：範囲を指定する（両端を含む）
+SELECT customer_id, customer_name, age
+FROM customers
+WHERE age BETWEEN 30 AND 39;
+
+-- LIKE：文字の一部で探す
+SELECT customer_id, customer_name
+FROM customers
+WHERE customer_name LIKE '%美%';
+
+-- ORDER BY / LIMIT：並べ替えて、上から何件（DESC は大きい順、ASC は小さい順）
+SELECT plan_name, monthly_fee
+FROM plans
+ORDER BY monthly_fee DESC
+LIMIT 3;
+
+-- CREATE OR REPLACE TABLE … AS：結果をテーブルに保存する（同じ名前なら作り直す）
+CREATE OR REPLACE TABLE active_customers AS
+SELECT customer_id, customer_name, age
+FROM customers
+WHERE status = 'active'
+  AND age >= 30;`,
+  "03": `-- NULL を探すときは IS NULL（= NULL では探せない）
+SELECT customer_id, age
+FROM customers
+WHERE age IS NULL;
+
+-- COALESCE：NULL を別の値に置き換える
+SELECT customer_id,
+       COALESCE(customer_name, '（未登録）') AS customer_name
+FROM customers
+WHERE customer_id BETWEEN 1004 AND 1006;
+
+-- DISTINCT：重複を除く（乱用しない）
+SELECT DISTINCT store_id
+FROM customers;
+
+-- CASE：条件によって値を切り替える（上から順に見て、最初に当てはまったもの）
+SELECT plan_name, monthly_fee,
+       CASE
+         WHEN monthly_fee >= 5000 THEN '高価格'
+         WHEN monthly_fee >= 2000 THEN '標準'
+         ELSE '低価格'
+       END AS fee_rank
+FROM plans;
+
+-- CASE の ELSE には NULL も入る。NULL は先に分けておく
+SELECT customer_id, store_id,
+       CASE
+         WHEN store_id IS NULL THEN '不明'
+         WHEN store_id IN (1, 2) THEN '関東'
+         ELSE '関東以外'
+       END AS area_group
+FROM customers;`,
+  "04": `-- 集計関数：たくさんの行を1つの値にまとめる
+SELECT COUNT(*)    AS bill_count,
+       SUM(amount) AS total,
+       AVG(amount) AS average,
+       MIN(amount) AS min_amount,
+       MAX(amount) AS max_amount
+FROM billings;
+
+-- COUNT(*) は行の数、COUNT(列) は NULL でない行の数
+SELECT COUNT(*)   AS all_rows,
+       COUNT(age) AS age_rows
+FROM customers;
+
+-- GROUP BY：同じ値ごとにまとめて数える
+SELECT area,
+       COUNT(*) AS store_count
+FROM stores
+GROUP BY area;
+
+-- GROUP BY と SUM：月ごとの請求金額
+SELECT billing_month,
+       SUM(amount) AS total
+FROM billings
+GROUP BY billing_month
+ORDER BY billing_month;
+
+-- HAVING：集計した結果で絞る（WHERE は集計の前、HAVING は集計のあと）
+SELECT customer_id,
+       COUNT(*) AS history_count
+FROM plan_history
+GROUP BY customer_id
+HAVING COUNT(*) >= 3;
+
+-- 処理される順：FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT`,
+  "05": `-- JOIN は4つの部品で読む：SELECT / FROM / JOIN / ON
+-- INNER JOIN：両方にある行だけが残る
+SELECT c.customer_name,
+       s.store_name
+FROM customers AS c
+INNER JOIN stores AS s
+  ON c.store_id = s.store_id;
+
+-- LEFT JOIN：左の表の行は、すべて残る（相手がいない列は NULL）
+SELECT c.customer_name,
+       s.store_name
+FROM customers AS c
+LEFT JOIN stores AS s
+  ON c.store_id = s.store_id;
+
+-- 同じ表に2回つなぐ：変更前と変更後のプラン名
+SELECT ph.history_id,
+       b.plan_name AS before_plan,
+       a.plan_name AS after_plan
+FROM plan_history AS ph
+LEFT JOIN plans AS b
+  ON ph.before_plan_id = b.plan_id
+LEFT JOIN plans AS a
+  ON ph.after_plan_id = a.plan_id
+WHERE ph.customer_id IN (1004, 1010);`,
+  "06": `-- JOIN の前後で、件数を必ず確かめる
+SELECT COUNT(*)
+FROM plan_history;
+
+SELECT COUNT(*)
+FROM plan_history AS ph
+INNER JOIN customers AS c
+  ON ph.customer_id = c.customer_id;
+
+-- 消えた行は、LEFT JOIN と IS NULL で探す
+SELECT c.customer_name,
+       c.store_id
+FROM customers AS c
+LEFT JOIN stores AS s
+  ON c.store_id = s.store_id
+WHERE s.store_id IS NULL;
+
+-- NULL の見落としを防ぐ：LEFT JOIN でつなぎ、相手がいない行に名前を付ける
+SELECT COALESCE(s.store_name, '店舗なし') AS store_group,
+       COUNT(*) AS n
+FROM customers AS c
+LEFT JOIN stores AS s
+  ON c.store_id = s.store_id
+GROUP BY store_group;
+
+-- 行が増えた原因を探す：つないだあとに、2行以上になるキーを出す
+SELECT c.customer_id,
+       COUNT(*) AS n
+FROM customers AS c
+INNER JOIN plan_history AS ph
+  ON c.customer_id = ph.customer_id
+GROUP BY c.customer_id
+HAVING COUNT(*) > 1;
+
+-- 混ざっている種類を確かめる：status ごとに数える
+SELECT status,
+       COUNT(*) AS n
+FROM plan_history
+WHERE after_plan_id = 3  -- マックス
+GROUP BY status;`,
+  "07": `-- サブクエリ：SQL の中に SQL を書く
+SELECT customer_id, customer_name
+FROM customers
+WHERE store_id IN (
+  SELECT store_id
+  FROM stores
+  WHERE area = '関東'
+);
+
+-- NOT EXISTS：相手の表にない行を探す
+SELECT c.customer_id, c.customer_name
+FROM customers AS c
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM plan_history AS ph
+  WHERE ph.customer_id = c.customer_id
+);
+
+-- EXCEPT：上にあって、下にない行を残す（INTERSECT は、両方にある行を残す）
+SELECT customer_id
+FROM customers
+EXCEPT
+SELECT customer_id
+FROM plan_history;
+
+-- WITH 句：STEP に名前をつけて、上から順に書く
+WITH step1 AS (  -- 反映済みの変更
+  SELECT history_id, customer_id
+  FROM plan_history
+  WHERE after_plan_id = 3
+    AND status = 'completed'
+)
+SELECT s1.history_id,
+       c.customer_name
+FROM step1 AS s1
+LEFT JOIN customers AS c
+  ON s1.customer_id = c.customer_id;
+
+-- 期間の条件は「以上」と「未満」で書く
+SELECT history_id, customer_id, change_date
+FROM plan_history
+WHERE change_date >= '2026-03-01'
+  AND change_date <  '2026-04-01';
+
+-- DATE_TRUNC で、月ごとにまとめる
+SELECT DATE_TRUNC('month', apply_date) AS apply_month,
+       COUNT(*) AS n
+FROM plan_history
+GROUP BY apply_month
+ORDER BY apply_month;`,
+  "08": `-- ROW_NUMBER：顧客ごとに、新しい順に番号を振る
+SELECT customer_id, history_id,
+       ROW_NUMBER() OVER (
+         PARTITION BY customer_id   -- 1. 何ごとに番号を振り直すか
+         ORDER BY apply_date DESC,  -- 2. どの順に振るか
+                  history_id DESC   --    同じ日のときに順番を決める列
+       ) AS rn                      -- 3. 番号の列の名前
+FROM plan_history;
+
+-- QUALIFY：番号1の行だけを残す（顧客ごとの「最新」の1行）
+SELECT customer_id, history_id, apply_date, status
+FROM plan_history
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY customer_id
+  ORDER BY apply_date DESC,
+           history_id DESC
+) = 1;
+
+-- QUALIFY を使わない書き方：WITH 句で番号を振ってから、WHERE で絞る
+WITH numbered AS (
+  SELECT customer_id, history_id, apply_date, status,
+         ROW_NUMBER() OVER (
+           PARTITION BY customer_id
+           ORDER BY apply_date DESC,
+                    history_id DESC
+         ) AS rn
+  FROM plan_history
+)
+SELECT * FROM numbered
+WHERE rn = 1;
+
+-- 「最新」は、status を絞るかどうかで変わる（WHERE は QUALIFY の前に書く）
+SELECT customer_id, history_id, apply_date, status
+FROM plan_history
+WHERE customer_id = 1010
+  AND status = 'completed'
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY customer_id
+  ORDER BY apply_date DESC,
+           history_id DESC
+) = 1;`,
+  "10": `-- STEP01：CREATE TABLE で、STEP の結果を保存する
+CREATE OR REPLACE TABLE step01 AS
+SELECT inquiry_id, customer_id,
+       parent_inquiry_id, resolved_at
+FROM inquiries
+WHERE received_at >= '2026-04-01'
+  AND received_at <  '2026-05-01';
+
+-- 作る前とあとの件数を比べる
+SELECT COUNT(*) FROM inquiries;
+SELECT COUNT(*) FROM step01;
+
+-- STEP02：前の STEP の表から作る
+CREATE OR REPLACE TABLE step02 AS
+SELECT customer_id,
+       COUNT(*) AS reception_count,
+       COUNT(CASE WHEN resolved_at IS NULL THEN 1 END) AS unresolved_count
+FROM step01
+GROUP BY customer_id;
+
+-- まとめたら、キーの重複がないか確かめる（2つが同じ数なら、1人1行）
+SELECT COUNT(*),
+       COUNT(DISTINCT customer_id)
+FROM step02;
+
+-- STEP03：つないだら、減った行を調べる
+CREATE OR REPLACE TABLE step03 AS
+SELECT s2.customer_id, c.customer_name,
+       s2.reception_count, s2.unresolved_count
+FROM step02 AS s2
+INNER JOIN customers AS c
+  ON s2.customer_id = c.customer_id
+WHERE c.status = 'active';
+
+SELECT customer_id FROM step02
+EXCEPT
+SELECT customer_id FROM step03;`,
+};
 let mode = state.mode in MODE_NAMES ? state.mode : "practice";
 let current = ALL_QUESTIONS.find((q) => q.id === state.last?.[mode]) || (setOf(mode) || QUESTIONS)[0] || QUESTIONS[0];
 let conn = null;
@@ -5561,8 +5891,32 @@ function renderQuestionList() {
   $("question-list").querySelector("button.active")?.scrollIntoView({ block: "nearest" });
 }
 
+// 「構文の早見」：ボタンを押すと、問題の右側に、単元ごとの書き方を出す（問題と入力欄は出したまま）
+let refShownFor = null;
+function renderRefPanel() {
+  const open = !!state.refOpen;
+  $("ref-btn").classList.toggle("active", open);
+  $("ref-btn").setAttribute("aria-pressed", String(open));
+  document.querySelector(".layout").classList.toggle("with-ref", open);
+  $("ref-panel").style.display = open ? "" : "none";
+  if (!open) return;
+  const unit = REF[state.refUnit] ? state.refUnit : "02";
+  $("ref-unit").innerHTML = Object.keys(REF).sort().map((u) =>
+    `<option value="${u}" ${u === unit ? "selected" : ""}>${escapeHtml(UNIT_NAMES[u])}</option>`).join("");
+  $("ref-body").textContent = REF[unit];
+}
+// 問題を切り替えたときは、その問題の単元の書き方に合わせる（単元のない易は、そのまま）
+function followRefUnit(q) {
+  if (refShownFor === q.id) return;
+  refShownFor = q.id;
+  if (REF[q.unit] && state.refUnit !== q.unit) {
+    state.refUnit = q.unit;
+    renderRefPanel();
+  }
+}
 function renderQuestion() {
   const q = current;
+  followRefUnit(q);
   $("question").innerHTML = `
     <div class="q-head">
       <h2>${escapeHtml(q.title)}</h2>
@@ -5931,6 +6285,11 @@ $("level-filter").addEventListener("change", () => {
 });
 
 $("run-btn").addEventListener("click", () => onRun());
+const setRefOpen = (open) => { state.refOpen = open; saveState(); renderRefPanel(); };
+$("ref-btn").addEventListener("click", () => setRefOpen(!state.refOpen));
+$("ref-close").addEventListener("click", () => setRefOpen(false));
+$("ref-unit").addEventListener("change", () => { state.refUnit = $("ref-unit").value; saveState(); renderRefPanel(); });
+renderRefPanel();
 $("code-btn").addEventListener("click", () => openCodePanel($("code-panel").style.display !== "block"));
 $("code-save").addEventListener("click", onCodeSave);
 $("code-close").addEventListener("click", () => openCodePanel(false));
