@@ -910,7 +910,7 @@ const QUESTIONS = [
   "unit": "04",
   "title": "問題16：集計した結果で絞る",
   "type": "auto",
-  "level": 2,
+  "level": 1,
   "body": "billings の請求額を顧客ごとに合計し、合計が 10,000円以上の顧客について、\ncustomer_id と合計（total_amount）を取得してください。",
   "ordered": false,
   "hint": "集計した値で絞るときは WHERE ではなく HAVING です。",
@@ -927,7 +927,7 @@ const QUESTIONS = [
   "unit": "04",
   "title": "問題17：条件に合う行だけを数える",
   "type": "auto",
-  "level": 2,
+  "level": 3,
   "body": "billings を請求月ごとにまとめ、\nbilling_month、請求件数（billing_count）、未入金の件数（unpaid_count）を、請求月の古い順に取得してください。\n未入金は paid_at が NULL の請求です。",
   "ordered": true,
   "orderKeys": [
@@ -6182,6 +6182,8 @@ function onToggleAnswer() {
   const show = a.style.display === "none";
   a.style.display = show ? "block" : "none";
   $("answer-btn").textContent = show ? "解答を隠す" : "解答を見る";
+  // 解答を開いたことも記録する（自力の正解と、解答を見てからの正解を分けるため）
+  if (show) sendLog("answer", "view", "");
 }
 
 // ---- テーブル一覧 ----
