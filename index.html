@@ -129,6 +129,17 @@
   .level { color: #bf8700; letter-spacing: 1px; }
   .q-body { margin: 8px 0; white-space: pre-line; }
   .q-cols { font-size: 14px; color: var(--muted); }
+  .spec { margin: 12px 0; padding: 4px 16px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg); font-size: 14px; }
+  .spec-title { margin: 12px 0 0; font-size: 16px; }
+  .spec h4 { margin: 16px 0 6px; font-size: 14px; padding-left: 8px; border-left: 4px solid var(--accent); }
+  .spec p { margin: 0; }
+  .spec ul { margin: 0; padding-left: 20px; }
+  .spec li { margin: 2px 0; }
+  .spec-scroll { overflow-x: auto; }
+  .spec table { border-collapse: collapse; background: var(--panel); }
+  .spec th, .spec td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; vertical-align: top; }
+  .spec th { background: var(--bg); font-weight: 600; white-space: nowrap; }
+  .spec td:first-child { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .q-cols code { color: var(--text); }
   .note {
     background: var(--note-bg);
@@ -1350,25 +1361,179 @@ const QUESTIONS = [
   "unit": "10",
   "noAnswer": true,
   "title": "問題40：応用　店舗ごとの5月の請求状況",
-  "type": "auto",
+  "type": "review",
   "level": 3,
-  "body": "経理部から「5月分の請求について、店舗ごとの請求件数と未入金の状況を知りたい」と依頼がありました。\n次の仕様書に沿って SQL を作ってください。\n途中の結果は、CREATE OR REPLACE TABLE で表に保存しながら進めても、WITH でまとめて1つの SQL にしても、どちらでもかまいません。\n\n【仕様書】\n■ 目的\n5月分の請求の入金状況を店舗ごとにつかみ、未入金の確認に使う。\n\n■ 対象データ\nbillings のうち、billing_month が 2026-05-01 の請求すべて。\n\n■ まとめる単位\n顧客の所属店舗（customers の store_id から stores をたどる）。\n店舗が登録されていない顧客の請求は、店舗名を '店舗未設定' として1つにまとめる。\n\n■ 出力する項目\n・store_name：店舗名\n・billing_count：請求の件数\n・total_amount：請求額（amount）の合計\n・unpaid_count：未入金（paid_at が NULL）の請求の件数\n・unpaid_amount：未入金の請求の請求額の合計（未入金がなければ 0）\n\n■ 並び順\ntotal_amount の大きい順。\n\n■ 補足\n・金額は、プランの月額ではなく、実際の請求額（amount）を使う。\n・5月分の請求がない店舗は、出さなくてよい。\n\n■ 確認してほしいこと\n・店舗ごとの件数と金額を足し上げると、対象データ全体の件数と金額に一致すること。\n・請求額がプランの月額と違う請求があれば、結果と一緒に報告すること。",
-  "ordered": true,
-  "orderKeys": [
-   2
+  "body": "経理部から「5月分の請求について、店舗ごとの請求件数と未入金の状況を知りたい」と依頼がありました。\n次の仕様書を読んで、SQL を作ってください。\n途中の結果は、CREATE OR REPLACE TABLE で表に保存しながら進めても、WITH でまとめて1つの SQL にしても、どちらでもかまいません。",
+  "spec": [
+   {
+    "h": "1. 目的",
+    "p": "5月分の請求の入金状況を店舗ごとにつかみ、未入金の確認に使う。"
+   },
+   {
+    "h": "2. 使うテーブル",
+    "table": {
+     "head": [
+      "テーブル",
+      "中身"
+     ],
+     "rows": [
+      [
+       "billings",
+       "請求（1件の請求につき1行）"
+      ],
+      [
+       "customers",
+       "顧客（1人につき1行）"
+      ],
+      [
+       "stores",
+       "店舗（1店舗につき1行）"
+      ],
+      [
+       "plans",
+       "プラン（1プランにつき1行）"
+      ]
+     ]
+    }
+   },
+   {
+    "h": "3. 対象にする行",
+    "list": [
+     "billings のうち、billing_month が 2026-05-01 の請求すべて。",
+     "入金済みの請求も、未入金の請求も、どちらも対象にする。"
+    ]
+   },
+   {
+    "h": "4. 結果の形",
+    "list": [
+     "1店舗につき1行にする。",
+     "店舗が登録されていない顧客の請求は、店舗名を '店舗未設定' として、1行にまとめる。",
+     "5月分の請求がない店舗は、出さない。",
+     "並び順は、total_amount の大きい順。"
+    ]
+   },
+   {
+    "h": "5. 出力する列（この順番で）",
+    "table": {
+     "head": [
+      "列名",
+      "中身",
+      "求め方"
+     ],
+     "rows": [
+      [
+       "store_name",
+       "店舗名",
+       "stores の store_name。店舗が登録されていなければ '店舗未設定'"
+      ],
+      [
+       "billing_count",
+       "請求の件数",
+       "その店舗の請求の行数"
+      ],
+      [
+       "total_amount",
+       "請求額の合計",
+       "amount の合計。プランの月額（monthly_fee）は使わない"
+      ],
+      [
+       "unpaid_count",
+       "未入金の件数",
+       "paid_at が NULL の請求の件数"
+      ],
+      [
+       "unpaid_amount",
+       "未入金の金額",
+       "paid_at が NULL の請求の amount の合計。未入金がなければ 0"
+      ]
+     ]
+    }
+   },
+   {
+    "h": "6. 確認すること（結果と一緒に報告する）",
+    "list": [
+     "店舗ごとの billing_count と total_amount を足し上げると、「3. 対象にする行」全体の件数と金額に一致すること。",
+     "請求額（amount）がプランの月額（monthly_fee）と違う請求がないか。あれば、その billing_id を報告する。"
+    ]
+   },
+   {
+    "h": "結果のイメージ（数字は例で、正解ではありません）",
+    "p": "最終結果（「5. 出力する列」の形）",
+    "table": {
+     "head": [
+      "store_name",
+      "billing_count",
+      "total_amount",
+      "unpaid_count",
+      "unpaid_amount"
+     ],
+     "rows": [
+      [
+       "○○店",
+       "5",
+       "20000",
+       "2",
+       "6000"
+      ],
+      [
+       "店舗未設定",
+       "1",
+       "3000",
+       "0",
+       "0"
+      ]
+     ]
+    }
+   },
+   {
+    "h": "確認することのイメージ ①　足し上げが一致するか",
+    "p": "対象にする行の全体と、店舗ごとの結果の合計を並べて、同じ数字になることを見せます。",
+    "table": {
+     "head": [
+      "比べるもの",
+      "件数",
+      "金額"
+     ],
+     "rows": [
+      [
+       "対象にする行の全体",
+       "6",
+       "23000"
+      ],
+      [
+       "店舗ごとの結果の合計",
+       "6",
+       "23000"
+      ]
+     ]
+    }
+   },
+   {
+    "h": "確認することのイメージ ②　請求額が月額と違う請求",
+    "p": "見つかった請求を、請求額と月額が分かる形で出します。1件もなければ、「なかった」と報告します。",
+    "table": {
+     "head": [
+      "billing_id",
+      "amount",
+      "monthly_fee"
+     ],
+     "rows": [
+      [
+       "99",
+       "2500",
+       "3000"
+      ]
+     ]
+    }
+   }
   ],
-  "hint": "次の STEP の順に作り、STEP ごとに結果と件数を確かめます。\nSTEP01：billings から5月分の請求を取り出し、件数と請求額の合計を確かめる。\nSTEP02：customers を LEFT JOIN し、件数が STEP01 から変わらないことを確かめる。\nSTEP03：stores を LEFT JOIN し、店舗名を付ける。店舗がない顧客は COALESCE で '店舗未設定' にする。\nSTEP04：plans を LEFT JOIN し、請求額（amount）が月額（monthly_fee）と違う請求がないかを確かめる。あれば、報告用にメモしておく。\nSTEP05：paid_at が NULL なら '未入金'、それ以外は '入金済み' と CASE で分ける。\nSTEP06：店舗ごとにまとめる。未入金の件数と金額は、SUM の中に CASE を書くと数えられる。\nSTEP07：STEP06 の件数と金額を足し上げ、STEP01 と同じになることを確かめる。\nSTEP08：total_amount の大きい順に並べて、最終結果にする。\n確かめ終わった STEP は、次のどちらかの書き方で残していくと、次の STEP が書きやすくなります。\n・CREATE OR REPLACE TABLE step01 AS SELECT …; のように、STEP ごとに表に保存する（保存した表は「自作テーブル」に出ます）\n・WITH にまとめて、1つの SQL にする\nSQL を「;」で区切って何文も書くと、上から順に実行されます。答え合わせは最後の文の結果で行うので、最後は STEP08 の SELECT にします。",
-  "answer": "-- 途中の確認用の SELECT は、そこまでの SQL と一緒に実行すると結果が見られます（最後に書いた文の結果が表示されます）\n\n-- STEP01：5月分の請求を取り出す\nCREATE OR REPLACE TABLE step01 AS\nSELECT *\nFROM billings\nWHERE billing_month = '2026-05-01';\n\n-- STEP01 の確認：件数と請求額の合計（9件・45,800円）\nSELECT COUNT(*) AS billing_count, SUM(amount) AS total_amount\nFROM step01;\n\n-- STEP02：customers をつなぎ、店舗ID を付ける\nCREATE OR REPLACE TABLE step02 AS\nSELECT b.*, c.store_id\nFROM step01 b\nLEFT JOIN customers c\n  ON b.customer_id = c.customer_id;\n\n-- STEP02 の確認：件数が STEP01 と同じか（9件）\nSELECT COUNT(*) AS billing_count\nFROM step02;\n\n-- STEP03：stores をつなぎ、店舗名を付ける（店舗がない顧客は '店舗未設定'）\nCREATE OR REPLACE TABLE step03 AS\nSELECT b.*, COALESCE(s.store_name, '店舗未設定') AS store_name\nFROM step02 b\nLEFT JOIN stores s\n  ON b.store_id = s.store_id;\n\n-- STEP04：請求額が月額と違う請求を探す（billing_id 27 の1件。結果と一緒に報告する）\nSELECT b.billing_id, b.customer_id, b.amount, p.monthly_fee\nFROM step03 b\nLEFT JOIN plans p\n  ON b.plan_id = p.plan_id\nWHERE b.amount <> p.monthly_fee;\n\n-- STEP05：入金状況を分ける\nCREATE OR REPLACE TABLE step05 AS\nSELECT *,\n       CASE WHEN paid_at IS NULL THEN '未入金' ELSE '入金済み' END AS pay_status\nFROM step03;\n\n-- STEP06：店舗ごとにまとめる\nCREATE OR REPLACE TABLE step06 AS\nSELECT store_name,\n       COUNT(*) AS billing_count,\n       SUM(amount) AS total_amount,\n       SUM(CASE WHEN pay_status = '未入金' THEN 1 ELSE 0 END) AS unpaid_count,\n       SUM(CASE WHEN pay_status = '未入金' THEN amount ELSE 0 END) AS unpaid_amount\nFROM step05\nGROUP BY store_name;\n\n-- STEP07：足し上げて、STEP01 と同じか確かめる（9件・45,800円）\nSELECT SUM(billing_count) AS billing_count, SUM(total_amount) AS total_amount\nFROM step06;\n\n-- STEP08：請求額の合計の大きい順に並べて、最終結果にする\nSELECT *\nFROM step06\nORDER BY total_amount DESC;",
-  "explanation": "【STEP ごとの結果】\nSTEP01：9件、請求額の合計は 45,800円です。\nSTEP02：customers をつないでも9件のままです。JOIN で行は増えていません。\nSTEP03：顧客ID 1006・1008 は店舗が登録されていないので、'店舗未設定' になります。\nSTEP04：5月分の請求に plans を LEFT JOIN し、WHERE b.amount <> p.monthly_fee で、請求額と月額が違う請求を探します。\nbilling_id が 27 の請求（顧客ID 1010）が1件見つかります。月額 2,200円に対して、請求額は 1,800円です。\n日割りなどの理由が考えられますが、SQL だけでは判断できないので、結果と一緒に報告します。\nこの確認は最終結果の項目には入らないので、確認用の SELECT として途中に書いています。\nSTEP05：未入金は2件です（顧客ID 1002 の 7,700円と、顧客ID 1007 の 2,200円）。\nSTEP06・08：新宿店、店舗未設定、渋谷店、梅田店の4行になります。\nSTEP07：STEP06 の結果を SUM(billing_count)・SUM(total_amount) で足し上げると、9件・45,800円になり、STEP01 と同じです。\n件数と金額がずれていれば、JOIN で行が増えたか消えたかを疑います。\n\n【結果に出ないもの】\n・解約済みの顧客ID 1009 は、5月の請求がありません。\n・博多店は、顧客がいません。\nどちらも、なぜ出ないのかを説明できるようにしておきます。\n\n【書き方】\n解答例は、STEP ごとに CREATE OR REPLACE TABLE で表に保存し、最後に SELECT しています。WITH でまとめて1つの SQL にしても正解になります。\nOR REPLACE を付けておくと、同じ SQL を何度実行しても「同じ名前の表がある」というエラーになりません。",
   "columns": [
    "store_name",
    "billing_count",
    "total_amount",
    "unpaid_count",
    "unpaid_amount"
-  ],
-  "expectedRows": 4,
-  "checkSql": "-- STEP01〜03：5月分の請求に、顧客と店舗をつなぐ\nWITH may_billings AS (\n  SELECT b.billing_id,\n         b.customer_id,\n         b.amount,\n         b.paid_at,\n         COALESCE(s.store_name, '店舗未設定') AS store_name\n  FROM billings b\n  LEFT JOIN customers c\n    ON b.customer_id = c.customer_id\n  LEFT JOIN stores s\n    ON c.store_id = s.store_id\n  WHERE b.billing_month = '2026-05-01'\n),\n-- STEP05：入金状況を分ける\nwith_status AS (\n  SELECT store_name,\n         amount,\n         CASE WHEN paid_at IS NULL THEN '未入金' ELSE '入金済み' END AS pay_status\n  FROM may_billings\n)\n-- STEP06・08：店舗ごとにまとめて、請求額合計の大きい順に並べる\nSELECT store_name,\n       COUNT(*) AS billing_count,\n       SUM(amount) AS total_amount,\n       SUM(CASE WHEN pay_status = '未入金' THEN 1 ELSE 0 END) AS unpaid_count,\n       SUM(CASE WHEN pay_status = '未入金' THEN amount ELSE 0 END) AS unpaid_amount\nFROM with_status\nGROUP BY store_name\nORDER BY total_amount DESC;"
+  ]
  }
 ];
 
@@ -6026,14 +6191,16 @@ function renderQuestion() {
         title="「注意する問題」タブに入れる・外す">${isStarred(q) ? "⭐ 注意" : "☆ 注意"}</button>
     </div>
     <p class="q-body">${escapeHtml(q.body)}</p>
+    ${q.spec ? specHtml(q.spec) : ""}
     ${q.type === "review"
-      ? `<div class="q-cols">この問題は自動判定しません。SQL を実行して結果を確かめ、講師に説明してください。</div>`
+      ? `<div class="q-cols">${q.noAnswer ? "この問題は自動判定しません。SQL を実行して結果を確かめます。解答はスライドで確認します。" : "この問題は自動判定しません。SQL を実行して結果を確かめ、講師に説明してください。"}</div>`
       : `<div class="q-cols">出力する列（この順番で）：${q.columns.map((c) => `<code>${escapeHtml(c)}</code>`).join("、")}
       ${q.ordered ? "／並び順も判定します" : "／並び順は判定しません"}</div>`}
     ${q.hint && !q.noAnswer ? `<details class="hint"><summary>ヒントを見る</summary><p>${escapeHtml(q.hint)}</p></details>` : ""}
 `;
   $("answer").style.display = "none";
   // 解答を見せない問題は、解答のボタンを出さず、解答例も画面に入れない
+  $("check-btn").style.display = q.noAnswer ? "none" : "";
   const hide = answerHidden(q);
   $("answer-btn").style.display = hide ? "none" : "";
   $("answer").innerHTML = hide ? "" : answerHtml(q);
@@ -6041,7 +6208,18 @@ function renderQuestion() {
   $("star-btn").addEventListener("click", toggleStar);
 }
 
-// noAnswer の問題は、解答もヒントも出さない（解答はスライドで見せる）。
+// 仕様書（見出しごとに、文・箇条書き・表のどれかを出す）
+function specHtml(spec) {
+  return `<div class="spec"><h3 class="spec-title">仕様書</h3>${spec.map((x) => `
+    <section><h4>${escapeHtml(x.h)}</h4>
+    ${x.p ? `<p>${escapeHtml(x.p)}</p>` : ""}
+    ${x.list ? `<ul>${x.list.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>` : ""}
+    ${x.table ? `<div class="spec-scroll"><table><thead><tr>${x.table.head.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
+      <tbody>${x.table.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}
+    </section>`).join("")}</div>`;
+}
+
+// noAnswer の問題は、解答・ヒント・答え合わせを出さない（解答はスライドで見せる。解答の SQL もこのファイルに置かない）。
 // 100本ノック易は、正解するまで解答を出さない（正解したら解答例と解説を出す）
 const answerHidden = (q) => !!q.noAnswer || (setNameOf(q) === "knock" && !state.solved[q.id]);
 
@@ -6229,6 +6407,7 @@ async function onRun(action) {
 const rowKey = (row) => JSON.stringify(row);
 
 async function onCheck() {
+  if (current.noAnswer) return;
   if (current.type === "review") {
     showMessage("info", "この問題は講師確認です。SQL の結果と、なぜそうなるのかを講師に説明してください。\n（「解答を見る」で講師が確認する観点も見られます）");
     return;
@@ -6281,16 +6460,12 @@ async function onCheck() {
     state.solved[current.id] = true;
     saveState();
     renderQuestionList();
-    if (current.noAnswer) {
-      showMessage("ok", "正解です！");
-    } else {
-      // 100本ノック易は、ここで初めて解答例と解説を出す
-      $("answer").innerHTML = answerHtml(current);
-      $("answer").style.display = "block";
-      $("answer-btn").style.display = "";
-      $("answer-btn").textContent = "解答を隠す";
-      showMessage("ok", "正解です！ 下の解答例と解説も確認しておきましょう。");
-    }
+    // 100本ノック易は、ここで初めて解答例と解説を出す
+    $("answer").innerHTML = answerHtml(current);
+    $("answer").style.display = "block";
+    $("answer-btn").style.display = "";
+    $("answer-btn").textContent = "解答を隠す";
+    showMessage("ok", "正解です！ 下の解答例と解説も確認しておきましょう。");
   } else {
     showMessage("ng", current.ordered
       ? "不正解です。行の数は合っていますが、中身か並び順が違います。"
