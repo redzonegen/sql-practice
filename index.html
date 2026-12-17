@@ -5355,7 +5355,7 @@ function loadState() {
   // 保存した中身が壊れていても動くように、形をそろえる
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
   s = obj(s);
-  for (const k of ["sql", "solved", "star", "last"]) s[k] = obj(s[k]);
+  for (const k of ["sql", "solved", "star", "last", "tries"]) s[k] = obj(s[k]);
   for (const k of Object.keys(s.sql)) if (typeof s.sql[k] !== "string") delete s.sql[k];
   if (!CODE_RE.test(s.code)) delete s.code;
   if (s.notebook) {
@@ -6197,6 +6197,7 @@ function renderQuestion() {
       : `<div class="q-cols">出力する列（この順番で）：${q.columns.map((c) => `<code>${escapeHtml(c)}</code>`).join("、")}
       ${q.ordered ? "／並び順も判定します" : "／並び順は判定しません"}</div>`}
     ${q.hint && !q.noAnswer ? `<details class="hint"><summary>ヒントを見る</summary><p>${escapeHtml(q.hint)}</p></details>` : ""}
+    ${setNameOf(q) === "knock" && !q.noAnswer ? `<div class="q-cols">解答は、正解したとき、または何回か実行したあとに見られます。</div>` : ""}
 `;
   $("answer").style.display = "none";
   // 解答を見せない問題は、解答のボタンを出さず、解答例も画面に入れない
@@ -6220,8 +6221,11 @@ function specHtml(spec) {
 }
 
 // noAnswer の問題は、解答・ヒント・答え合わせを出さない（解答はスライドで見せる。解答の SQL もこのファイルに置かない）。
-// 100本ノック易は、正解するまで解答を出さない（正解したら解答例と解説を出す）
-const answerHidden = (q) => !!q.noAnswer || (setNameOf(q) === "knock" && !state.solved[q.id]);
+// 100本ノック易は、正解するまで解答を出さない（正解したら解答例と解説を出す）。
+// ただし「実行」を ANSWER_AFTER_TRIES 回押したら、止まったままにならないように「解答を見る」を出す
+const ANSWER_AFTER_TRIES = 5;
+const triedEnough = (q) => (state.tries[q.id] || 0) >= ANSWER_AFTER_TRIES;
+const answerHidden = (q) => !!q.noAnswer || (setNameOf(q) === "knock" && !state.solved[q.id] && !triedEnough(q));
 
 function answerHtml(q) {
   return `
@@ -6386,6 +6390,14 @@ async function onRun(action) {
   const sql = editor.value;
   if (!sql.trim()) { showMessage("info", "SQL を入力してください。"); return; }
   state.sql[editKey()] = sql;
+  // 解答を隠している問題は「実行」の回数を数え、決めた回数になったら「解答を見る」を出す
+  if (!byCheck && mode !== "free" && !current.noAnswer && answerHidden(current)) {
+    state.tries[current.id] = (state.tries[current.id] || 0) + 1;
+    if (triedEnough(current)) {
+      $("answer").innerHTML = answerHtml(current);
+      $("answer-btn").style.display = "";
+    }
+  }
   saveState();
   try {
     const res = await runQuery(sql);
@@ -6570,6 +6582,7 @@ $("clear-btn").addEventListener("click", () => {
   for (const q of targets) {
     delete state.sql[q.id];
     delete state.solved[q.id];
+    delete state.tries[q.id];
   }
   saveState();
   editor.value = "";
@@ -6668,6 +6681,59 @@ async function selfTest() {
 window.addEventListener("unhandledrejection", (e) => {
   showMessage("ng", `思わぬエラーが出ました。ページを再読み込みしてください（書いた SQL は残ります）。\n\n${e.reason?.message || e.reason}`);
 });
+
+// ---- 新しい版の確認（開いたままのページが古いまま使われないようにする） ----
+// ページを直して公開するときは、APP_VERSION と version.json の version を同じ数字に上げる
+const APP_VERSION = 1;
+const VERSION_CHECK_MS = 30 * 60 * 1000;
+const RELOADED_KEY = "sql-practice-reloaded-for";
+let lastVersionCheck = 0;
+
+function reloadToNewVersion(v) {
+  // 入力欄の中身は実行するまで保存されないので、ここで保存する
+  try {
+    if (mode !== "er") state.sql[editKey()] = editor.value;
+  } catch { /* 問題が選ばれていないときは保存するものがない */ }
+  saveState();
+  try { sessionStorage.setItem(RELOADED_KEY, String(v)); } catch { /* 使えない環境でも続行 */ }
+  // 途中のキャッシュに古いページが残っていても新しいものを取るように、URL に版を付ける
+  location.replace(`${location.pathname}?v=${v}${location.hash}`);
+}
+
+async function checkVersion() {
+  if (location.hash === "#selftest" || Date.now() - lastVersionCheck < 60 * 1000) return;
+  lastVersionCheck = Date.now();
+  let v;
+  try {
+    const res = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+    v = (await res.json()).version;
+  } catch { return; /* 読めないとき（オフラインなど）は何もしない */ }
+  if (!(v > APP_VERSION)) return;
+  // 同じ版のために再読み込みするのは1回だけ（数字の上げ忘れで繰り返さないように）
+  try { if (sessionStorage.getItem(RELOADED_KEY) === String(v)) return; } catch { /* 続行 */ }
+  if ($("update-bar")) return;
+  // 自分で作成したテーブル・ビューは再読み込みで消えるので、あるときは本人に押してもらう
+  let own = 0;
+  try {
+    const objs = await runQuery(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'`);
+    own = objs.rows.filter(([name]) => !TABLES.includes(name)).length;
+  } catch { /* データベースの準備前なら、消えるものはない */ }
+  if (!own) return reloadToNewVersion(v);
+  const bar = document.createElement("div");
+  bar.id = "update-bar";
+  bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:100;padding:10px 16px;background:#fff4d6;border-bottom:1px solid #d9b44a;color:#222;font-size:14px;";
+  bar.textContent = "演習ページが新しくなりました。区切りのよいところで「更新する」を押してください（書いた SQL は残ります。自分で作成したテーブル・ビューは消えます）。";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.textContent = "更新する";
+  btn.style.marginLeft = "12px";
+  btn.addEventListener("click", () => reloadToNewVersion(v));
+  bar.appendChild(btn);
+  document.body.appendChild(bar);
+}
+setInterval(checkVersion, VERSION_CHECK_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVersion(); });
 
 init().then(() => {
   if (location.hash === "#selftest") return selfTest();
