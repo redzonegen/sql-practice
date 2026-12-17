@@ -337,7 +337,7 @@
 <body>
 <header>
   <div class="header-left">
-    <h1>SQL 演習ページ（試作版）</h1>
+    <h1>SQL 演習ページ <span id="app-version" style="font-size:0.6em;font-weight:normal;color:var(--muted);"></span></h1>
     <div class="tabs" id="tabs">
       <button type="button" data-mode="practice">演習</button>
       <button type="button" data-mode="knock">100本ノック易</button>
@@ -2008,6 +2008,7 @@ const KNOCKS = [
   "ordered": false,
   "hint": "使う書き方：COUNT、LEFT JOIN、GROUP BY、HAVING",
   "answer": "SELECT s.store_name, COUNT(c.customer_id) AS customer_count\nFROM stores s\nLEFT JOIN customers c\n  ON s.store_id = c.store_id\nGROUP BY s.store_id, s.store_name\nHAVING COUNT(c.customer_id) >= 2;",
+  "explanation": "GROUP BY に store_id も入れているのは、店舗ごとにまとめるためです。\n今のデータは店舗名に重複がないので、GROUP BY s.store_name だけでも同じ結果になり、正解になります。\nただし、同じ名前の店舗が2つあった場合、店舗名だけでまとめると、別の店舗の顧客が1行に合算されます。\nstore_id は店舗を1つに決める列なので、入れておけば必ず店舗ごとの行になります。\nSELECT に出していない列を GROUP BY に書いても、問題ありません。",
   "expectedRows": 3
  },
  {
@@ -3260,6 +3261,8 @@ const KNOCKS = [
   "ordered": false,
   "hint": "使う書き方：CASE、ROUND（四捨五入する関数。授業では扱っていません）、COUNT、SUM",
   "answer": "SELECT ROUND(\n         100.0 * SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) / COUNT(*),\n         1\n       ) AS completed_rate_pct\nFROM plan_history;",
+  "altAnswer": "-- STEP 1：completed なら 1、ちがえば 0 の列を足す\nCREATE OR REPLACE TABLE step01 AS\nSELECT *,\n       CASE WHEN status = 'completed' THEN 1 ELSE 0 END\n         AS completed_flg\nFROM plan_history;\n\n-- step01 がどんなデータになったかを、一度見てみる\nSELECT * FROM step01;\n\n-- STEP 2：1 の合計 ÷ 全体の件数 × 100\nSELECT ROUND(\n         100 * SUM(completed_flg) / COUNT(*),\n         1\n       ) AS completed_rate_pct\nFROM step01;",
+  "explanation": "別解は、1つの SQL にまとめず、2つの STEP に分けた書き方です。\n解答例は、この2つの STEP を1つの SQL にまとめたものです。\n解答例と同じ書き方でなくてもかまいません。自分で理解できる形で書き、結果が合っていれば正解です。",
   "expectedRows": 1
  },
  {
@@ -3275,6 +3278,8 @@ const KNOCKS = [
   "ordered": false,
   "hint": "使う書き方：CASE、ROUND（四捨五入する関数。授業では扱っていません）、COUNT、SUM",
   "answer": "SELECT ROUND(\n         100.0 * SUM(CASE WHEN status = 'canceled' THEN 1 ELSE 0 END) / COUNT(*),\n         1\n       ) AS canceled_rate_pct\nFROM plan_history;",
+  "altAnswer": "-- STEP 1：canceled なら 1、ちがえば 0 の列を足す\nCREATE OR REPLACE TABLE step01 AS\nSELECT *,\n       CASE WHEN status = 'canceled' THEN 1 ELSE 0 END\n         AS canceled_flg\nFROM plan_history;\n\n-- step01 がどんなデータになったかを、一度見てみる\nSELECT * FROM step01;\n\n-- STEP 2：1 の合計 ÷ 全体の件数 × 100\nSELECT ROUND(\n         100 * SUM(canceled_flg) / COUNT(*),\n         1\n       ) AS canceled_rate_pct\nFROM step01;",
+  "explanation": "別解は、1つの SQL にまとめず、2つの STEP に分けた書き方です。\n解答例は、この2つの STEP を1つの SQL にまとめたものです。\n解答例と同じ書き方でなくてもかまいません。自分で理解できる形で書き、結果が合っていれば正解です。",
   "expectedRows": 1
  },
  {
@@ -6231,6 +6236,7 @@ function answerHtml(q) {
   return `
     <h3 style="margin-top:0;font-size:15px;">解答例</h3>
     <pre>${escapeHtml(q.answer)}</pre>
+    ${q.altAnswer ? `<h3 style="font-size:15px;">別解</h3><pre>${escapeHtml(q.altAnswer)}</pre>` : ""}
     ${q.exampleAnswer ? `<h3 style="font-size:15px;">回答の例</h3><div class="note example-answer">${escapeHtml(q.exampleAnswer)}</div>` : ""}
     ${q.checks ? `<h3 style="font-size:15px;">理由の確かめ方</h3>${q.checks.map((c, i) => `
       <p class="check-label">${i + 1}. ${escapeHtml(c.label)}　<span class="check-result">→ ${escapeHtml(c.result)}</span></p>
@@ -6667,6 +6673,11 @@ async function selfTest() {
       if (n === 0) problems.push("0 行");
       if (q.expectedRows !== undefined && n !== q.expectedRows) problems.push(`行数 ${n}（作成者の想定は ${q.expectedRows}）`);
       if (q.orderKeys && q.orderKeys.some((i) => i >= q.columns.length)) problems.push("orderKeys が列の範囲外");
+      // 別解は、解答例と同じ結果になることを確かめる
+      if (q.altAnswer) {
+        const alt = await runQuery(q.altAnswer);
+        if (alt.columns.join() !== res.columns.join() || JSON.stringify(alt.rows) !== JSON.stringify(res.rows)) problems.push("別解の結果が解答例と違う");
+      }
     } catch (e) {
       problems.push(`エラー：${e.message}`);
     }
@@ -6684,7 +6695,9 @@ window.addEventListener("unhandledrejection", (e) => {
 
 // ---- 新しい版の確認（開いたままのページが古いまま使われないようにする） ----
 // ページを直して公開するときは、APP_VERSION と version.json の version を同じ数字に上げる
-const APP_VERSION = 1;
+const APP_VERSION = 2;
+// 左上に版を出す（受講者のページがどの版かを、画面で確かめられるように）
+$("app-version").textContent = `ver ${APP_VERSION}`;
 const VERSION_CHECK_MS = 30 * 60 * 1000;
 const RELOADED_KEY = "sql-practice-reloaded-for";
 let lastVersionCheck = 0;
